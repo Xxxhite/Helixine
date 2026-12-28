@@ -40,7 +40,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -87,6 +87,7 @@ const manifest = {
       },
     },
     commands: [
+      { command: "helixine.command", title: "Helixine: Command Line" },
       { command: "helixine.reload", title: "Helixine: Reload Config" },
       { command: "helixine.key", title: "Helixine Key" },
     ],

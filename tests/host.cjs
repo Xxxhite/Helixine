@@ -107,6 +107,49 @@ exports.run = async () => {
         assert.equal(text(), "zz\nz");
       },
     );
+    const colon = (value) => run("helixine.command", value);
+    await check("colon goto and options", "bbb\nccc\naaa", async () => {
+      await colon(":2");
+      assert.equal(editor.selection.active.line, 1);
+      await colon("g 3");
+      assert.equal(editor.selection.active.line, 2);
+      await colon("set line-number absolute");
+      await wait(60);
+      assert.equal(editor.options.lineNumbers, v.TextEditorLineNumbersStyle.On);
+      await colon("toggle line-number relative absolute");
+      await wait(60);
+      assert.equal(
+        editor.options.lineNumbers,
+        v.TextEditorLineNumbersStyle.Relative,
+      );
+      await colon("set line-number smart");
+      await colon("indent-style 2");
+      await wait(60);
+      assert.equal(editor.options.tabSize, 2);
+      await colon("line-ending crlf");
+      assert.equal(editor.document.eol, v.EndOfLine.CRLF);
+      await keys("%", "alt+s");
+      await colon("sort");
+      assert.equal(text(), "aaa\nbbb\nccc");
+      await colon("q typo");
+      assert.equal(editor, v.window.activeTextEditor);
+    });
+    const path = require("node:path");
+    const fixture = path.join(path.dirname(file), "文件 with spaces.txt");
+    fs.writeFileSync(fixture, "hello");
+    await check("colon open/write/close", "temp", async () => {
+      await colon("e " + fixture);
+      const other = v.window.activeTextEditor;
+      assert.equal(other.document.getText(), "hello");
+      await other.edit((b) => b.insert(new v.Position(0, 5), "!"));
+      await colon("write");
+      assert.equal(fs.readFileSync(fixture, "utf8"), "hello!");
+      await other.edit((b) => b.insert(new v.Position(0, 6), "?"));
+      await colon("wq");
+      await wait(150);
+      assert.equal(fs.readFileSync(fixture, "utf8"), "hello!?");
+      assert.equal(v.window.activeTextEditor.document, editor.document);
+    });
     delete result.current;
   } catch (error) {
     result.error = String(error.stack);

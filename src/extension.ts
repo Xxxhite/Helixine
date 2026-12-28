@@ -1,6 +1,7 @@
 import * as v from "vscode";
 import { Span, Mode, bounds, cursor, move, step } from "./core";
 import { WeaselInput } from "./weasel";
+import { commandLine, Numbers } from "./commands";
 import { advanced } from "./editing";
 import { History } from "./memory";
 import { binding, reload } from "./preferences";
@@ -43,6 +44,19 @@ function showMode() {
       : "");
   status.show();
 }
+let lineNumbers: Numbers | undefined;
+const commands = {
+  registers,
+  numbers: () =>
+    lineNumbers ??
+    (v.workspace.getConfiguration("helixine").get("smartLineNumbers", true)
+      ? "smart"
+      : "absolute"),
+  setNumbers: (value: Numbers) => {
+    lineNumbers = value;
+    refresh();
+  },
+};
 function refresh() {
   showMode();
   const smart = v.workspace
@@ -56,10 +70,11 @@ function refresh() {
           : mode === "select"
             ? v.TextEditorCursorStyle.Underline
             : v.TextEditorCursorStyle.Block,
-      ...(smart
+      ...(smart || lineNumbers
         ? {
             lineNumbers:
-              mode === "insert"
+              lineNumbers === "absolute" ||
+              ((lineNumbers ?? "smart") === "smart" && mode === "insert")
                 ? v.TextEditorLineNumbersStyle.On
                 : v.TextEditorLineNumbersStyle.Relative,
           }
@@ -88,6 +103,15 @@ export async function activate(context: v.ExtensionContext) {
     status,
     v.workspace.onDidChangeTextDocument((event) => history.track(event)),
     v.commands.registerCommand("helixine.reload", reload),
+    v.commands.registerCommand("helixine.command", async (value?: string) => {
+      const editor = v.window.activeTextEditor;
+      if (editor)
+        await commandLine(
+          editor,
+          commands,
+          typeof value === "string" ? value : undefined,
+        );
+    }),
     v.window.onDidChangeVisibleTextEditors(refresh),
     v.window.onDidChangeWindowState(() => void weasel.sync()),
     v.window.onDidChangeActiveTextEditor(() => {
@@ -297,6 +321,7 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     );
     return;
   }
+  if (key === ":") return commandLine(editor, commands);
   const text = doc.getText();
   const version = doc.version;
   const current = () =>
@@ -449,21 +474,6 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
       apply(result);
       await change(key === "c" ? "insert" : "normal");
     }
-    return;
-  }
-  if (key === ":") {
-    const command = await v.window.showInputBox({
-      prompt: ":",
-      placeHolder: "w / q / wq / wa",
-    });
-    if (!current()) return;
-    if (command === "wa") await v.workspace.saveAll();
-    if (command === "w" || command === "wq") if (!(await doc.save())) return;
-    if (
-      (command === "q" || command === "wq") &&
-      editor === v.window.activeTextEditor
-    )
-      await run("workbench.action.closeActiveEditor");
     return;
   }
   const find = ["f", "F", "t", "T"].includes(pending);
