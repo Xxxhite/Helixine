@@ -4,3 +4,4 @@ tsconfig.json
 package-lock.json
 *.vsix
 manifest.cjs
+Preview.cmd
