@@ -8,6 +8,21 @@ const keys = [...base, ...shift].map((args, i) => ({
 keys.push(
   { key: "space", args: " " },
   ...[
+    "alt+shift+c",
+    "alt+shift+k",
+    "alt+shift+9",
+    "alt+shift+0",
+    "alt+,",
+    "alt+-",
+    "alt+shift+-",
+    "alt+`",
+    "ctrl+a",
+    "ctrl+x",
+    "ctrl+o",
+    "ctrl+i",
+    "ctrl+/",
+    "alt+c",
+    "alt+.",
     "alt+j",
     "alt+k",
     "alt+d",
@@ -25,7 +40,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.1.2",
+  version: "0.2.0",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -33,6 +48,8 @@ const manifest = {
   extensionKind: ["ui"],
   main: "./out/extension.js",
   scripts: {
+    "test:host": "npm run build && node tests/launch.cjs",
+    test: "npm run build && node --test tests/*.test.cjs",
     build: "tsc && node build-native.cjs",
     "vscode:prepublish": "npm run build",
     package:
@@ -43,6 +60,18 @@ const manifest = {
     configuration: {
       title: "Helixine",
       properties: {
+        "helixine.configPath": {
+          type: "string",
+          scope: "application",
+          default: "",
+          description:
+            "可选的 Helix TOML 绝对路径，读取 keys.normal 和 keys.select 的常用命令。",
+        },
+        "helixine.prefixHints": {
+          type: "boolean",
+          default: true,
+          description: "在状态栏显示组合键提示。",
+        },
         "helixine.ime.weasel.enabled": {
           type: "boolean",
           default: false,
@@ -57,7 +86,10 @@ const manifest = {
         },
       },
     },
-    commands: [{ command: "helixine.key", title: "Helixine Key" }],
+    commands: [
+      { command: "helixine.reload", title: "Helixine: Reload Config" },
+      { command: "helixine.key", title: "Helixine Key" },
+    ],
     menus: { commandPalette: [{ command: "helixine.key", when: "false" }] },
     keybindings: keys.map((x) => ({
       ...x,

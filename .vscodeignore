@@ -6,3 +6,5 @@ package-lock.json
 manifest.cjs
 Preview.cmd
 build-native.cjs
+tests/**
+.gitignore

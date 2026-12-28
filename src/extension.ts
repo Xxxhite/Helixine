@@ -1,15 +1,33 @@
-import { WeaselInput } from "./weasel";
-let weasel: WeaselInput;
 import * as v from "vscode";
 import { Span, Mode, bounds, cursor, move, step } from "./core";
+import { WeaselInput } from "./weasel";
+import { advanced } from "./editing";
+import { History } from "./memory";
+import { binding, reload } from "./preferences";
+
+let weasel: WeaselInput;
+const history = new History();
+const registers = new Map<string, string[]>();
+let registerName = "";
+const hints: Record<string, string> = {
+  m: "i 内部 · a 外部 · m 匹配 · s 包围 · r 替换 · d 删除",
+  mi: "w 单词 · W 长词 · p 段落 · ( [ { 引号",
+  ma: "w 单词 · W 长词 · p 段落 · ( [ { 引号",
+  ms: "输入新符号",
+  md: "输入要删除的符号",
+  mr: "输入原符号和新符号",
+  g: "g 开头 · e 末行 · d 定义 · r 引用 · i 实现 · h 行首 · l 行尾",
+  " ": "f 文件 · / 搜索 · b 标签 · k 悬停 · r 重命名 · a 修复 · s 符号",
+};
 
 let mode: Mode = "normal";
 let count = "";
 let prefix = "";
-let register: string[] = [];
+
 let status: v.StatusBarItem;
 let queue = Promise.resolve();
 let lastSearch = "";
+let lastFind: string[] = [];
 const run = (command: string) => v.commands.executeCommand(command);
 function showMode() {
   status.text =
@@ -17,7 +35,12 @@ function showMode() {
     mode.toUpperCase() +
     " " +
     count +
-    prefix.replace(" ", "Space ");
+    prefix.replace(" ", "Space ") +
+    history.label +
+    (registerName ? ' "' + registerName : "") +
+    (prefix && v.workspace.getConfiguration("helixine").get("prefixHints", true)
+      ? "  " + (hints[prefix] ?? "")
+      : "");
   status.show();
 }
 function refresh() {
@@ -45,28 +68,36 @@ function refresh() {
   }
 }
 async function change(next: Mode) {
+  const editor = v.window.activeTextEditor;
+  if (mode === "insert" && next !== "insert") history.finish(editor);
+  if (next === "insert" && mode !== "insert" && editor) history.begin(editor);
   mode = next;
   prefix = count = "";
   refresh();
   await Promise.all([
     v.commands.executeCommand("setContext", "helixine.mode", mode),
-    weasel.sync(),
+    history.replaying ? undefined : weasel.sync(),
   ]);
 }
 export async function activate(context: v.ExtensionContext) {
+  await reload();
   weasel = new WeaselInput(context, () => mode);
   weasel.configure();
   status = v.window.createStatusBarItem(v.StatusBarAlignment.Left, 100);
   context.subscriptions.push(
     status,
+    v.workspace.onDidChangeTextDocument((event) => history.track(event)),
+    v.commands.registerCommand("helixine.reload", reload),
     v.window.onDidChangeVisibleTextEditors(refresh),
     v.window.onDidChangeWindowState(() => void weasel.sync()),
     v.window.onDidChangeActiveTextEditor(() => {
+      registerName = "";
       void weasel.sync();
       prefix = count = "";
       refresh();
     }),
     v.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("helixine.configPath")) void reload();
       if (event.affectsConfiguration("helixine.ime.weasel.enabled"))
         weasel.configure();
       if (event.affectsConfiguration("helixine")) refresh();
@@ -75,10 +106,16 @@ export async function activate(context: v.ExtensionContext) {
       const editor = v.window.activeTextEditor;
       queue = queue
         .then(async () => {
-          if (editor && editor === v.window.activeTextEditor)
-            await handle(editor, key);
+          if (editor && editor === v.window.activeTextEditor) {
+            const mapping = prefix ? undefined : binding(mode, key);
+            for (const part of mapping ?? [key]) {
+              if (editor !== v.window.activeTextEditor) break;
+              await handle(editor, part);
+            }
+          }
         })
         .catch((error) => {
+          console.error("Helixine command failed", error);
           v.window.showErrorMessage("Helixine " + String(error));
         });
       return queue;
@@ -107,13 +144,15 @@ const delegates: Record<string, string> = {
   "<": "editor.action.outdentLines",
   "alt+j": "editor.action.moveLinesDownAction",
   "alt+k": "editor.action.moveLinesUpAction",
+  "ctrl+/": "editor.action.commentLine",
+  "ctrl+o": "workbench.action.navigateBack",
+  "ctrl+i": "workbench.action.navigateForward",
   "alt+o": "editor.action.smartSelect.expand",
   "alt+i": "editor.action.smartSelect.shrink",
-  "alt+d": "editor.action.addSelectionToNextFindMatch",
   "alt+m": "editor.action.moveSelectionToNextFindMatch",
 };
 
-async function handle(editor: v.TextEditor, input: string) {
+async function handle(editor: v.TextEditor, input: string, repeated = false) {
   if (!input) return;
   const doc = editor.document;
   const offset = (p: v.Position) => doc.offsetAt(p);
@@ -132,9 +171,18 @@ async function handle(editor: v.TextEditor, input: string) {
     anchor: offset(s.anchor),
     head: offset(s.active),
   }));
+  if (mode !== "insert" && !prefix && input === "Q" && !history.replaying) {
+    history.toggle(registerName || "@");
+    count = registerName = "";
+    showMode();
+    return;
+  }
+  if (!repeated && mode !== "insert" && input !== "escape") history.key(input);
   if (input === "escape") {
+    registerName = "";
     if (mode === "normal" && !prefix && !count) apply([point(spans[0].head)]);
     await change("normal");
+    if (!history.replaying) history.key("escape");
     return;
   }
   if (mode === "insert") {
@@ -146,17 +194,52 @@ async function handle(editor: v.TextEditor, input: string) {
     showMode();
     return;
   }
-  if (!prefix && ["g", " ", "f", "F", "t", "T", "r"].includes(input)) {
-    prefix = input;
+  if (prefix === '"') {
+    registerName = input;
+    prefix = "";
     showMode();
     return;
   }
-  const key = prefix + input;
+  if (
+    (!prefix &&
+      ["g", " ", "f", "F", "t", "T", "r", "m", '"'].includes(input)) ||
+    (prefix === "m" && ["i", "a", "s", "d", "r"].includes(input)) ||
+    prefix === "mr"
+  ) {
+    prefix += input;
+    showMode();
+    return;
+  }
+  if (prefix.startsWith("m") && input.length !== 1) {
+    prefix = count = "";
+    showMode();
+    return;
+  }
+  const noYank = !prefix && (input === "alt+d" || input === "alt+c");
+  const key = noYank ? input.slice(-1) : prefix + input;
   const pending = prefix;
   const times = Number(count) || 1;
   const numbered = !!count;
+  const name = noYank ? "_" : registerName;
+  registerName = "";
   prefix = count = "";
   showMode();
+  if (key === "q") {
+    if (history.replaying) return;
+    try {
+      await history.play(name || "@", times, editor, (k) => handle(editor, k));
+    } finally {
+      await weasel.sync();
+    }
+    return;
+  }
+  if (key === "alt+." && lastFind.length) {
+    prefix = lastFind[0];
+    count = String(times);
+    return handle(editor, lastFind[1], true);
+  }
+  if (key === ".") return history.repeat(editor, times);
+
   if (key === "ctrl+d" || key === "ctrl+u") {
     const visible = editor.visibleRanges[0];
     const lines = visible
@@ -183,6 +266,37 @@ async function handle(editor: v.TextEditor, input: string) {
     );
     return change("insert");
   }
+  // Common collapsed cursor motions only need the current line.
+  if (
+    mode === "normal" &&
+    ["h", "l", "gh", "gl", "gs", "0", "j", "k"].includes(key) &&
+    editor.selections.every((s) => s.isEmpty)
+  ) {
+    apply(
+      editor.selections.map(({ active }) => {
+        const line = doc.lineAt(active);
+        if (key === "j" || key === "k") {
+          const target = Math.max(
+            0,
+            Math.min(
+              doc.lineCount - 1,
+              active.line + (key === "j" ? times : -times),
+            ),
+          );
+          return point(offset(new v.Position(target, active.character)));
+        }
+        const moved = move(
+          line.text,
+          point(active.character),
+          key === "0" ? "gh" : key,
+          times,
+          false,
+        );
+        return point(offset(line.range.start) + moved.head);
+      }),
+    );
+    return;
+  }
   const text = doc.getText();
   const version = doc.version;
   const current = () =>
@@ -191,6 +305,7 @@ async function handle(editor: v.TextEditor, input: string) {
     const [start, end] = bounds(s);
     return { start, end: end === start ? step(text, start, 1) : end };
   });
+  if (await advanced(editor, text, spans, ranges, key, times, apply)) return;
   if (key === "%") return apply([{ anchor: 0, head: text.length }]);
   if (key === ",") return apply([spans[0]]);
   if (key === ";") return apply(spans.map((s) => point(cursor(text, s))));
@@ -215,7 +330,9 @@ async function handle(editor: v.TextEditor, input: string) {
     );
     return change("insert");
   }
-  if (["s", "S", "K", "/", "n", "N", "*", "alt+s"].includes(key)) {
+  if (
+    ["s", "S", "K", "alt+shift+k", "/", "n", "N", "*", "alt+s"].includes(key)
+  ) {
     const pattern =
       key === "alt+s"
         ? "\\r?\\n"
@@ -229,7 +346,13 @@ async function handle(editor: v.TextEditor, input: string) {
                 prompt: "Helixine " + key + "  正则表达式",
               });
     if (!pattern || !current()) return;
-    const regex = new RegExp(pattern, "gu");
+    let regex: RegExp;
+    try {
+      regex = new RegExp(pattern, "gu");
+    } catch {
+      v.window.setStatusBarMessage("Helixine 正则表达式无效", 2000);
+      return;
+    }
     const result: Span[] = [];
     if (["/", "n", "N", "*"].includes(key)) {
       lastSearch = pattern;
@@ -245,6 +368,11 @@ async function handle(editor: v.TextEditor, input: string) {
     } else
       for (const { start, end } of ranges) {
         const value = text.slice(start, end);
+        if (key === "alt+shift+k") {
+          regex.lastIndex = 0;
+          if (!regex.test(value)) result.push({ anchor: start, head: end });
+          continue;
+        }
         let anchor = start;
         for (const m of value.matchAll(regex)) {
           const left = start + m.index;
@@ -263,16 +391,28 @@ async function handle(editor: v.TextEditor, input: string) {
     return apply(result);
   }
   if (["d", "c", "y", "p", "P", "R"].includes(key) || pending === "r") {
+    const clipboard = name === "+" || name === "*";
+    let register = registers.get(name) || [];
     if (["d", "c", "y"].includes(key)) {
       register = ranges.map((r) => text.slice(r.start, r.end));
+      if (clipboard) await v.env.clipboard.writeText(register.join("\n"));
+      else if (name !== "_") registers.set(name, register);
       if (key === "y") return change("normal");
+    } else if (clipboard) {
+      register = [await v.env.clipboard.readText()];
     }
+    if (!current()) return;
     if (["p", "P", "R"].includes(key) && !register.length) return;
     const edits = ranges
       .map(({ start, end }, index) => {
         let value = "";
-        if (pending === "r")
-          value = input.repeat(Array.from(text.slice(start, end)).length);
+        if (pending === "r") {
+          if (input.length !== 1) throw Error("替换需要单个字符");
+          for (let pos = start; pos < end; pos = step(text, pos, 1)) {
+            const char = text.slice(pos, step(text, pos, 1));
+            value += char.includes("\n") ? char : input;
+          }
+        }
         if (["p", "P", "R"].includes(key)) {
           value = register[index % register.length].repeat(times);
           if (value.endsWith("\n") && key !== "R") {
@@ -327,6 +467,7 @@ async function handle(editor: v.TextEditor, input: string) {
     return;
   }
   const find = ["f", "F", "t", "T"].includes(pending);
+  if (find) lastFind = [pending, input];
   if (
     !find &&
     ![

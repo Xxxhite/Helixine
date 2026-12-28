@@ -20,3 +20,7 @@ if (process.platform === "win32") {
     { stdio: "inherit" },
   );
 }
+
+const { copyFileSync } = require("node:fs");
+copyFileSync("node_modules/smol-toml/dist/index.cjs", "out/toml.cjs");
+copyFileSync("node_modules/smol-toml/LICENSE", "out/NOTICE.txt");

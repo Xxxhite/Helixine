@@ -95,19 +95,11 @@ export function move(
         while (next() < text.length && kind(next()) === group) pos = next();
       }
     }
-  const inclusive = word === "e" || key === "f" || key === "t";
-  if (
-    !extend &&
-    !inclusive &&
-    !["w", "b", "F", "T"].includes(word) &&
-    !["F", "T"].includes(key)
-  )
-    return { anchor: pos, head: pos };
-  if (extend) anchor = s.anchor;
-  const head = pos >= anchor && word !== "w" ? step(text, pos, 1) : pos;
-  return {
-    anchor:
-      pos < anchor && s.anchor === s.head ? step(text, anchor, 1) : anchor,
-    head,
-  };
+  const selects =
+    ["b", "w", "e"].includes(word) || ["f", "F", "t", "T"].includes(key);
+  if (!extend && !selects) return { anchor: pos, head: pos };
+  // Keep the anchor character selected when crossing it in either direction.
+  if (extend) anchor = s.head < s.anchor ? step(text, s.anchor, -1) : s.anchor;
+  if (pos < anchor) return { anchor: step(text, anchor, 1), head: pos };
+  return { anchor, head: word === "w" ? pos : step(text, pos, 1) };
 }
