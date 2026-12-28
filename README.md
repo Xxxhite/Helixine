@@ -1,6 +1,6 @@
 # Helixine
 
-VS Code 上的 Helix 风格编辑器扩展。0.1.0 是体验版。试用前先在当前配置中禁用其他模态编辑插件。
+VS Code 上的 Helix 风格编辑器扩展。0.1.1 是体验版。试用前先在当前配置中禁用其他模态编辑插件。
 
 ## 开始编辑
 
@@ -29,8 +29,22 @@ VS Code 上的 Helix 风格编辑器扩展。0.1.0 是体验版。试用前先�
 
 ## 范围
 
-当前只接管可编辑文本区的常规美式键盘按键，补全、重命名、代码片段期间让出按键。模式在窗口内共享。普通模式请使用英文输入法。未实现宏、Tree-sitter、TOML、Shell 管道和全部原生选区语义。正则使用 JavaScript 语法。首版未针对超大文件优化。
+当前只接管可编辑文本区的常规美式键盘按键，补全、重命名、代码片段期间让出按键。模式在窗口内共享。未启用小狼毫适配时，普通模式请使用英文输入法。未实现宏、Tree-sitter、TOML、Shell 管道和全部原生选区语义。正则使用 JavaScript 语法。首版未针对超大文件优化。
+
+## Windows 小狼毫
+
+在 VS Code 用户设置中搜索 `helixine.ime.weasel.enabled`，也可以在用户 settings.json 中添加以下配置。默认关闭，保存后立即生效。
+
+```json
+{
+  "helixine.ime.weasel.enabled": true
+}
+```
+
+启用后，进入 Normal 或 Select 时尝试将小狼毫切到英文。只有扩展曾成功切换到英文，进入 Insert 才会尝试恢复中文。手动切回中文后可按 Esc 重新同步。普通和选择模式同时拦截识别为小狼毫的组字，避免候选词写入文档。关闭开关会卸载拦截并尝试恢复状态。
+
+仅处理前台 VS Code 窗口。通过 Windows TSF 识别小狼毫，简体中文布局只配置小狼毫时可按布局辅助识别。识别失败时放行输入。部分小狼毫版本可能不响应 Windows 的转换模式消息，此时可手动切换英文。辅助程序只交换模式指令和状态，不接收文档或按键内容。
 
 ## 构建
 
-使用 Node.js 22 或更新版本。运行 npm ci，再运行 npm run package。通过 VS Code 的 Install from VSIX 安装。manifest.cjs 用于生成 package.json 中的键位，修改后运行 node manifest.cjs。
+Windows 构建小狼毫辅助程序需要系统自带的 .NET Framework 4.x C# 编译器。使用 Node.js 22 或更新版本。运行 npm ci，再运行 npm run package。通过 VS Code 的 Install from VSIX 安装。manifest.cjs 用于生成 package.json 中的键位，修改后运行 node manifest.cjs。

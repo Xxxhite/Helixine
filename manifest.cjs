@@ -25,14 +25,15 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
   activationEvents: ["onStartupFinished"],
+  extensionKind: ["ui"],
   main: "./out/extension.js",
   scripts: {
-    build: "tsc",
+    build: "tsc && node build-native.cjs",
     "vscode:prepublish": "npm run build",
     package:
       "vsce package --no-dependencies --allow-missing-repository --skip-license",
@@ -42,6 +43,13 @@ const manifest = {
     configuration: {
       title: "Helixine",
       properties: {
+        "helixine.ime.weasel.enabled": {
+          type: "boolean",
+          default: false,
+          scope: "application",
+          description:
+            "Windows 小狼毫：普通和选择模式切换英文并拦截组字，插入模式恢复此前的中文状态。",
+        },
         "helixine.smartLineNumbers": {
           type: "boolean",
           default: true,

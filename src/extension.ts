@@ -1,3 +1,5 @@
+import { WeaselInput } from "./weasel";
+let weasel: WeaselInput;
 import * as v from "vscode";
 import { Span, Mode, bounds, cursor, move, step } from "./core";
 
@@ -46,18 +48,27 @@ async function change(next: Mode) {
   mode = next;
   prefix = count = "";
   refresh();
-  await v.commands.executeCommand("setContext", "helixine.mode", mode);
+  await Promise.all([
+    v.commands.executeCommand("setContext", "helixine.mode", mode),
+    weasel.sync(),
+  ]);
 }
 export async function activate(context: v.ExtensionContext) {
+  weasel = new WeaselInput(context, () => mode);
+  weasel.configure();
   status = v.window.createStatusBarItem(v.StatusBarAlignment.Left, 100);
   context.subscriptions.push(
     status,
     v.window.onDidChangeVisibleTextEditors(refresh),
+    v.window.onDidChangeWindowState(() => void weasel.sync()),
     v.window.onDidChangeActiveTextEditor(() => {
+      void weasel.sync();
       prefix = count = "";
       refresh();
     }),
     v.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("helixine.ime.weasel.enabled"))
+        weasel.configure();
       if (event.affectsConfiguration("helixine")) refresh();
     }),
     v.commands.registerCommand("helixine.key", (key: string) => {
@@ -392,4 +403,8 @@ async function handle(editor: v.TextEditor, input: string) {
       );
     }),
   );
+}
+
+export function deactivate() {
+  return weasel?.dispose();
 }
