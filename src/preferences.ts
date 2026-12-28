@@ -41,6 +41,34 @@ const commands: Record<string, string> = {
   toggle_comments: "ctrl+/",
   select_textobject_inner: "mi",
   select_textobject_around: "ma",
+  goto_word: "gw",
+  goto_next_buffer: "gn",
+  goto_previous_buffer: "gp",
+  command_mode: ":",
+  search: "/",
+  rsearch: "?",
+  search_next: "n",
+  search_prev: "N",
+  search_selection: "*",
+  select_regex: "s",
+  split_selection: "S",
+  keep_selections: "K",
+  save_selection: "ctrl+s",
+  jump_forward: "ctrl+i",
+  jump_backward: "ctrl+o",
+  match_brackets: "mm",
+  surround_add: "ms",
+  surround_delete: "md",
+  surround_replace: "mr",
+  record_macro: "Q",
+  replay_macro: "q",
+  repeat_last_motion: "alt+.",
+  delete_selection_noyank: "alt+d",
+  change_selection_noyank: "alt+c",
+  insert_at_line_start: "I",
+  insert_at_line_end: "A",
+  open_below: "o",
+  open_above: "O",
   no_op: "",
 };
 let mappings = new Map<string, string[]>();
@@ -60,7 +88,7 @@ export async function reload() {
   }
   try {
     const path = /^~[\\/]/.test(file) ? join(homedir(), file.slice(2)) : file;
-    if (!isAbsolute(path)) throw Error("请填写绝对路径");
+    if (!isAbsolute(path)) throw Error("Enter an absolute path");
     const { parse }: typeof import("smol-toml") = require("./toml.cjs");
     const data = parse(await readFile(path, "utf8"));
     const next = new Map<string, string[]>();
@@ -77,7 +105,12 @@ export async function reload() {
         const values = Array.isArray(value) ? value : [value];
         if (
           !values.every(
-            (item) => typeof item === "string" && Object.hasOwn(commands, item),
+            (item) =>
+              typeof item === "string" &&
+              (Object.hasOwn(commands, item) ||
+                /^:(w|write|wa|write-all|fmt|format|config-reload)$/.test(
+                  item,
+                )),
           )
         ) {
           unknown.add(name);
@@ -86,8 +119,8 @@ export async function reload() {
         next.set(
           mode + "." + key,
           values.flatMap((item) => {
-            const command = commands[item as string];
-            return command === "escape" || command.startsWith("ctrl+")
+            const command = commands[item as string] ?? String(item);
+            return command === "escape" || /^(ctrl\+|alt\+|:)/.test(command)
               ? [command]
               : Array.from(command);
           }),
@@ -98,9 +131,11 @@ export async function reload() {
     mappings = next;
     if (unknown.size)
       v.window.showWarningMessage(
-        "Helixine 已忽略不支持的映射 " + [...unknown].join(", "),
+        "Helixine ignored unsupported mappings: " + [...unknown].join(", "),
       );
   } catch (error) {
-    v.window.showErrorMessage("Helixine 无法加载配置 " + String(error));
+    v.window.showErrorMessage(
+      "Helixine could not load config: " + String(error),
+    );
   }
 }

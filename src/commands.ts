@@ -4,42 +4,59 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { reload } from "./preferences";
 
 const definitions = [
-  ["write w", "保存当前文件"],
-  ["update u", "有改动时保存"],
-  ["write-all wa", "保存全部文件"],
-  ["quit! q! buffer-close! bc! bclose!", "放弃修改并关闭，未保存时需确认"],
-  ["quit q buffer-close bc bclose", "关闭当前标签"],
-  ["write-quit wq x write-buffer-close wbc", "保存并关闭"],
-  ["quit-all qa buffer-close-all bca bcloseall", "关闭所有标签"],
-  ["write-quit-all wqa xa", "保存后关闭所有标签"],
-  ["buffer-close-others bco bcloseother", "关闭其他标签"],
-  ["buffer-next bn bnext", "下一个标签"],
-  ["buffer-previous bp bprev", "上一个标签"],
-  ["new n", "新建文件"],
-  ["open o edit e", "打开文件或快速查找", "路径"],
-  ["vsplit vs", "向右分屏"],
-  ["hsplit hs sp", "向下分屏"],
-  ["vsplit-new vnew", "向右分屏并新建文件"],
-  ["hsplit-new hnew", "向下分屏并新建文件"],
-  ["goto g", "跳到指定行，也可直接输入行号", "行号"],
-  ["format fmt", "格式化文档"],
-  ["sort", "按文本排列多个选区"],
-  ["line-ending", "查看或修改换行符", "lf / crlf"],
-  ["indent-style", "查看或修改当前缩进", "t / 1–8"],
-  ["set-language lang", "设置语言模式", "语言 ID"],
-  ["reload rl", "从磁盘重新加载"],
-  ["config-reload", "重载 Helixine 键位"],
-  ["config-open", "打开配置文件或配置路径设置"],
+  ["write w", "Save current file"],
+  ["update u", "Save if modified"],
+  ["write-all wa", "Save all files"],
+  [
+    "quit! q! buffer-close! bc! bclose!",
+    "Discard changes and close (requires confirmation)",
+  ],
+  ["quit q buffer-close bc bclose", "Close current tab"],
+  ["write-quit wq x write-buffer-close wbc", "Save and close"],
+  ["quit-all qa buffer-close-all bca bcloseall", "Close all tabs"],
+  ["write-quit-all wqa xa", "Save and close all tabs"],
+  ["buffer-close-others bco bcloseother", "Close other tabs"],
+  ["buffer-next bn bnext", "Next buffer"],
+  ["buffer-previous bp bprev", "Previous buffer"],
+  ["new n", "New file"],
+  ["open o edit e", "Open a file or quick open", "path"],
+  ["vsplit vs", "Split right"],
+  ["hsplit hs sp", "Split below"],
+  ["vsplit-new vnew", "New file in a vertical split"],
+  ["hsplit-new hnew", "New file in a horizontal split"],
+  ["goto g", "Go to line", "line"],
+  ["format fmt", "Format document"],
+  ["sort", "Sort selections"],
+  ["line-ending", "Show or set line ending", "lf / crlf"],
+  ["indent-style", "Show or set indentation", "t / 1–8"],
+  ["set-language lang", "Set language", "language ID"],
+  ["reload rl", "Reload file from disk"],
+  ["config-reload", "Reload key mappings"],
+  ["config-open", "Open configuration"],
   [
     "set-option set",
-    "设置当前窗口行号",
+    "Set line numbers for this window",
     "line-number relative / absolute / smart",
   ],
-  ["toggle-option toggle", "切换行号", "line-number relative absolute"],
-  ["get-option get", "查看行号模式", "line-number"],
-  ["clear-register", "清空内部文本寄存器", "寄存器名"],
-  ["pwd show-directory", "显示打开相对路径的基准目录"],
-  ["help", "查看可用命令"],
+  [
+    "toggle-option toggle",
+    "Toggle line numbers",
+    "line-number relative absolute",
+  ],
+  ["get-option get", "Show line number mode", "line-number"],
+  ["clear-register", "Clear text registers", "register"],
+  ["pwd show-directory", "Show current directory"],
+  ["help", "List commands"],
+  ["read r", "Insert a local text file", "path"],
+  ["echo", "Show a message", "text"],
+  ["character-info char", "Show the character and Unicode value"],
+  ["theme", "Choose a color theme"],
+  ["encoding", "Choose file encoding"],
+  ["clipboard-yank", "Copy selections to clipboard"],
+  ["clipboard-yank-join", "Join selections on clipboard", "separator"],
+  ["clipboard-paste-before", "Paste before selections"],
+  ["clipboard-paste-after", "Paste after selections"],
+  ["clipboard-paste-replace", "Replace selections from clipboard"],
 ].map(([names, description, usage]) => {
   const aliases = names.split(" ");
   return { name: aliases[0], aliases, description, usage };
@@ -55,15 +72,16 @@ type Item = v.QuickPickItem & { value: string };
 function prompt(): Promise<string | undefined> {
   const box = v.window.createQuickPick<Item>();
   box.title = ":";
-  box.placeholder = "输入命令或行号，↑ ↓ 选择，Enter 执行，Esc 取消";
+  box.placeholder =
+    "Type a command or line number. Enter to run, Esc to cancel.";
   const update = (raw: string) => {
     const typed = raw.trim();
     const items: Item[] = [];
     if (typed) items.push({ label: typed, value: typed, alwaysShow: true });
-    else items.push({ label: "输入命令或选择下方项目", value: "" });
+    else items.push({ label: "Choose a command", value: "" });
     if (!typed)
       for (const value of recent)
-        items.push({ label: value, value, description: "最近使用" });
+        items.push({ label: value, value, description: "Recent" });
     for (const def of definitions) {
       const alias = def.aliases.find((name) => name.startsWith(typed));
       if (!alias || def.aliases.includes(typed)) continue;
@@ -149,13 +167,13 @@ export async function commandLine(
     d.aliases.includes(number ? "goto" : first),
   );
   if (!def) {
-    message("未知命令 :" + first + "，输入 :help 查看列表");
+    message("Unknown command :" + first + ". Use :help for a list.");
     return;
   }
   const name = def.name;
   const arg = number ? raw : raw.slice(first.length).trim();
   if (arg && !def.usage) {
-    message(":" + first + " 不接受参数");
+    message(":" + first + " takes no arguments");
     return;
   }
   const root =
@@ -164,6 +182,7 @@ export async function commandLine(
       ? dirname(doc.fileName)
       : v.workspace.workspaceFolders?.[0]?.uri.fsPath);
   if (name === "help") return await commandLine(editor, context);
+  if (name !== "clear-register") context.registers.set(":", [raw]);
   if (name !== "clear-register") {
     const index = recent.indexOf(raw);
     if (index >= 0) recent.splice(index, 1);
@@ -171,9 +190,9 @@ export async function commandLine(
     recent.length = Math.min(12, recent.length);
   }
   if ((name === "reload" || name === "quit!") && doc.isDirty) {
-    const action = name === "reload" ? "重新加载" : "放弃修改并关闭";
+    const action = name === "reload" ? "Reload" : "Discard and close";
     const answer = await v.window.showWarningMessage(
-      "当前文件的未保存修改将丢失。",
+      "Unsaved changes will be lost.",
       { modal: true },
       action,
     );
@@ -208,8 +227,59 @@ export async function commandLine(
       if ((await v.workspace.saveAll(true)) && name === "write-quit-all")
         await run(actions["quit-all"]);
       return;
+    case "character-info": {
+      const line = doc.lineAt(editor.selection.start);
+      const code = line.text.codePointAt(editor.selection.start.character);
+      message(
+        code === undefined
+          ? "End of line"
+          : String.fromCodePoint(code) +
+              "  U+" +
+              code.toString(16).toUpperCase().padStart(4, "0"),
+      );
+      return;
+    }
+    case "echo":
+      message(arg);
+      return;
+    case "theme":
+      await run("workbench.action.selectTheme");
+      return;
+    case "encoding":
+      await run("workbench.action.editor.changeEncoding");
+      return;
+    case "clipboard-yank":
+    case "clipboard-yank-join":
+      await v.env.clipboard.writeText(
+        editor.selections
+          .map((s) => doc.getText(s))
+          .join(name === "clipboard-yank" ? "\n" : arg),
+      );
+      return;
+    case "clipboard-paste-replace":
+    case "clipboard-paste-before":
+    case "clipboard-paste-after": {
+      const value = await v.env.clipboard.readText();
+      if (current())
+        await editor.edit((b) => {
+          for (const s of editor.selections) {
+            if (name === "clipboard-paste-replace") b.replace(s, value);
+            else
+              b.insert(
+                name === "clipboard-paste-before" ? s.start : s.end,
+                value,
+              );
+          }
+        });
+      return;
+    }
+    case "read":
     case "open": {
       if (!arg) {
+        if (name === "read") {
+          message("Usage: :read path");
+          return;
+        }
         await run("workbench.action.quickOpen");
         return;
       }
@@ -218,15 +288,23 @@ export async function commandLine(
         ? resolve(homedir(), file.slice(2))
         : file;
       if (!isAbsolute(path) && !root) {
-        message("请指定绝对路径");
+        message("Enter an absolute path");
         return;
       }
       const uri = v.Uri.file(isAbsolute(path) ? path : resolve(root!, path));
-      await v.window.showTextDocument(uri, { preview: false });
+      if (name === "read") {
+        const value = new TextDecoder("utf-8", { fatal: true }).decode(
+          await v.workspace.fs.readFile(uri),
+        );
+        if (current())
+          await editor.edit((b) => {
+            for (const s of editor.selections) b.insert(s.active, value);
+          });
+      } else await v.window.showTextDocument(uri, { preview: false });
       return;
     }
     case "pwd":
-      message(root ?? "当前没有工作目录");
+      message(root ?? "No working directory");
       return;
     case "vsplit-new":
     case "hsplit-new":
@@ -235,7 +313,7 @@ export async function commandLine(
       return;
     case "goto": {
       if (!/^[1-9]\d*$/.test(arg)) {
-        message("用法  :goto 42");
+        message("Usage: :goto 42");
         return;
       }
       const pos = doc.lineAt(Math.min(doc.lineCount, Number(arg)) - 1).range
@@ -252,7 +330,7 @@ export async function commandLine(
         .slice()
         .sort((a, b) => a.start.compareTo(b.start));
       if (selections.length < 2) {
-        message("请先用 Alt+s 或 s 创建多个选区");
+        message("Create multiple selections with Alt+s or s first");
         return;
       }
       const values = selections.map((s) => doc.getText(s)).sort();
@@ -267,7 +345,7 @@ export async function commandLine(
         return;
       }
       if (!/^(lf|crlf)$/i.test(arg)) {
-        message("用法  :line-ending lf / crlf");
+        message("Usage: :line-ending lf / crlf");
         return;
       }
       await editor.edit((b) =>
@@ -290,7 +368,7 @@ export async function commandLine(
         editor.options = { insertSpaces: false };
       else if (/^[1-8]$/.test(arg))
         editor.options = { insertSpaces: true, tabSize: Number(arg) };
-      else message("用法  :indent-style t / 1–8");
+      else message("Usage: :indent-style t / 1–8");
       return;
     case "set-language":
       if (!arg) await run("workbench.action.editor.changeLanguageMode");
@@ -324,7 +402,7 @@ export async function commandLine(
         option !== "line-number" ||
         values.some((v) => !["smart", "relative", "absolute"].includes(v))
       ) {
-        message("支持 line-number relative / absolute / smart");
+        message("Supported values: line-number relative / absolute / smart");
         return;
       }
       if (name === "get-option") {
@@ -332,7 +410,7 @@ export async function commandLine(
         return;
       }
       if (name === "set-option" && values.length !== 1) {
-        message("用法  :set line-number relative");
+        message("Usage: :set line-number relative");
         return;
       }
       if (!values.length) values.push("relative", "absolute");

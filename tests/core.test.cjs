@@ -55,7 +55,7 @@ test("multi edits retain the primary range after length changes", () => {
   const a = { start: 4, end: 6, value: "" };
   const b = { start: 0, end: 2, value: "你好!" };
   assert.deepEqual(plan([a, b]).spans, [span(5), span(0, 3)]);
-  assert.throws(() => plan([a, a]), /重叠/);
+  assert.throws(() => plan([a, a]), /Overlapping/);
 });
 test("rotate and merge overlapping or adjacent selections", () => {
   assert.deepEqual(rotate([1, 2, 3], -1), [3, 1, 2]);
@@ -75,4 +75,17 @@ test("select keeps the anchor character when changing direction", () => {
   const back = move("abcd", left, "l", 1, true);
   assert.deepEqual(back, span(2, 3));
   assert.deepEqual(move("abcd", back, "l", 1, true), span(2, 4));
+});
+
+test("shipped UI strings and command hints are English", () => {
+  const fs = require("node:fs");
+  for (const file of [
+    "package.json",
+    ...fs
+      .readdirSync("out")
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => "out/" + name),
+  ]) {
+    assert.doesNotMatch(fs.readFileSync(file, "utf8"), /\p{Script=Han}/u, file);
+  }
 });

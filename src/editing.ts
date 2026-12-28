@@ -48,7 +48,7 @@ export async function advanced(
   }
   if (/^m[ia][ftc]$/.test(key)) {
     v.window.setStatusBarMessage(
-      "Helixine 暂不支持语法对象，可用 mi{ 选择块内文本",
+      "Helixine Use mi{ to select a block. Syntax objects are unavailable.",
       2000,
     );
     return true;

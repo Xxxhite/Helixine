@@ -150,6 +150,115 @@ exports.run = async () => {
       assert.equal(fs.readFileSync(fixture, "utf8"), "hello!?");
       assert.equal(v.window.activeTextEditor.document, editor.document);
     });
+    await check("insert register and mode cursors", "word tail", async () => {
+      await keys("m", "i", "w", '"', "a", "y", "A", "ctrl+r", "a");
+      assert.equal(text(), "word tailword");
+      await wait(60);
+      assert.equal(editor.options.cursorStyle, v.TextEditorCursorStyle.Line);
+      await keys("escape", "v");
+      await wait(60);
+      assert.equal(
+        editor.options.cursorStyle,
+        v.TextEditorCursorStyle.Underline,
+      );
+      await keys("escape");
+      await wait(60);
+      assert.equal(editor.options.cursorStyle, v.TextEditorCursorStyle.Block);
+    });
+    await check("insert Ctrl shortcuts", "alpha beta", async () => {
+      await keys("A", "ctrl+w");
+      assert.equal(text(), "alpha ");
+      place(3);
+      await keys("ctrl+k");
+      assert.equal(text(), "alp");
+      await keys("ctrl+u");
+      assert.equal(text(), "");
+      await keys("a", "b", "ctrl+h", "ctrl+j", "c");
+      assert.equal(text(), "a\nc");
+      await keys("escape");
+    });
+    await check("insert undo checkpoint", "x", async () => {
+      await keys("A", "a", "ctrl+s", "b", "escape", "u");
+      await wait(90);
+      assert.equal(text(), "xa");
+    });
+    await check(
+      "whole words, counts, reverse and selection",
+      "ab abc ab ab",
+      async () => {
+        await keys("m", "i", "w", "*");
+        assert.equal(editor.selection.start.character, 0);
+        await keys("2", "n");
+        assert.equal(editor.selection.start.character, 10);
+        await keys("N");
+        assert.equal(editor.selection.start.character, 7);
+        await keys("v", "n", "escape");
+        assert.equal(selection(), "ab ab");
+      },
+    );
+    await check(
+      "jump list and paragraph navigation",
+      "abc\n\ndef\n\nghi",
+      async () => {
+        await keys("l", "ctrl+s", "]", "p");
+        assert.equal(editor.selection.active.line, 2);
+        await keys("ctrl+o");
+        assert.equal(editor.selection.active.character, 1);
+        await keys("ctrl+i");
+        assert.equal(editor.selection.active.line, 2);
+        await keys("[", "p");
+        assert.equal(editor.selection.active.line, 0);
+        await keys("3", "g", "|");
+        assert.equal(editor.selection.active.character, 2);
+      },
+    );
+    await check("word labels and sticky view", "one two three", async () => {
+      await keys("g", "w", "a", "s");
+      assert.equal(editor.selection.active.character, 4);
+      await keys("Z", "z", "escape", "l");
+      assert.equal(editor.selection.active.character, 5);
+    });
+    await check("visual and logical movement", "a\nb\nc", async () => {
+      await keys("j");
+      assert.equal(editor.selection.active.line, 1);
+      await keys("g", "j");
+      assert.equal(editor.selection.active.line, 2);
+      await keys("g", "k", "[", " ");
+      assert.equal(text(), "a\n\nb\nc");
+    });
+    await check("special registers and smart tab", "abc)", async () => {
+      await keys("m", "i", "w", "*", "a", "tab");
+      assert.equal(editor.selection.active.character, 4);
+      await keys("ctrl+r", "#", "escape");
+      assert.equal(text(), "abc)1");
+    });
+    await check("character register and command history", "a", async () => {
+      await colon("echo hello");
+      await keys("A", "ctrl+r", ":", "escape");
+      assert.equal(text(), "aecho hello");
+    });
+    await check("join and select separator", "one\n  two", async () => {
+      await keys("alt+shift+j");
+      assert.equal(text(), "one two");
+      assert.equal(selection(), " ");
+    });
+    await check("new file content commands", "temp", async () => {
+      await colon("read " + fixture);
+      assert.equal(text(), "hello!?temp");
+    });
+    await check("split and focus", "abc", async () => {
+      const before = v.window.tabGroups.all.length;
+      await keys("ctrl+w", "v");
+      await wait(240);
+      assert.equal(v.window.tabGroups.all.length, before + 1);
+      await keys("ctrl+w", "h");
+      await wait(200);
+      assert.equal(v.window.activeTextEditor.viewColumn, 1);
+      await keys("ctrl+w", "o");
+      await wait(250);
+      assert.equal(v.window.tabGroups.all.length, before);
+      editor = v.window.activeTextEditor;
+    });
     delete result.current;
   } catch (error) {
     result.error = String(error.stack);

@@ -8,6 +8,22 @@ const keys = [...base, ...shift].map((args, i) => ({
 keys.push(
   { key: "space", args: " " },
   ...[
+    "ctrl+w",
+    "ctrl+b",
+    "ctrl+f",
+    "ctrl+s",
+    "ctrl+c",
+    "ctrl+v",
+    "ctrl+h",
+    "ctrl+j",
+    "ctrl+k",
+    "ctrl+l",
+    "ctrl+q",
+    "ctrl+t",
+    "alt+shift+8",
+    "alt+shift+;",
+    "alt+x",
+    "alt+shift+j",
     "alt+shift+c",
     "alt+shift+k",
     "alt+shift+9",
@@ -36,11 +52,67 @@ keys.push(
     "escape",
   ].map((key) => ({ key, args: key })),
 );
+const windowOnly = new Set([
+  "ctrl+v",
+  "ctrl+h",
+  "ctrl+j",
+  "ctrl+k",
+  "ctrl+l",
+  "ctrl+q",
+  "ctrl+t",
+]);
+const insertKeys = [
+  "tab",
+  "shift+tab",
+  "ctrl+w",
+  "alt+backspace",
+  "alt+d",
+  "alt+delete",
+  "ctrl+u",
+  "ctrl+k",
+  "ctrl+h",
+  "ctrl+d",
+  "ctrl+j",
+  "ctrl+r",
+  "ctrl+x",
+  "ctrl+s",
+];
+const focused =
+  "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing";
+function bind(key, args, when) {
+  // Never let the host close a tab while deleting a word or entering Window mode.
+  const target =
+    key === "ctrl+w"
+      ? "editorTextFocus && !editorReadonly && !renameInputVisible"
+      : focused;
+  return { key, args, command: "helixine.key", when: target + " && " + when };
+}
+const bindings = keys.map(({ key, args }) => {
+  if (key === "escape") return bind(key, args, "helixine.mode");
+  if (windowOnly.has(key)) return bind(key, args, "helixine.window");
+  const condition =
+    args.length === 1
+      ? "(helixine.mode != insert || helixine.register)"
+      : "helixine.mode != insert";
+  return bind(key, args, "helixine.mode && " + condition);
+});
+for (const key of insertKeys)
+  bindings.push(
+    bind(
+      key,
+      key,
+      "helixine.mode == insert" +
+        (key === "ctrl+w" ? "" : " && !helixine.register") +
+        (key.includes("tab")
+          ? " && !editorTabMovesFocus && !inlineSuggestionVisible"
+          : ""),
+    ),
+  );
 const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.2.1",
+  version: "0.3.0",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -53,7 +125,7 @@ const manifest = {
     build: "tsc && node build-native.cjs",
     "vscode:prepublish": "npm run build",
     package:
-      "vsce package --no-dependencies --allow-missing-repository --skip-license",
+      "vsce package --readme-path README.en.md --no-dependencies --allow-missing-repository --skip-license",
   },
   devDependencies,
   contributes: {
@@ -65,24 +137,25 @@ const manifest = {
           scope: "application",
           default: "",
           description:
-            "可选的 Helix TOML 绝对路径，读取 keys.normal 和 keys.select 的常用命令。",
+            "Absolute path to a Helix TOML file. Supports common keys.normal and keys.select mappings.",
         },
         "helixine.prefixHints": {
           type: "boolean",
           default: true,
-          description: "在状态栏显示组合键提示。",
+          description: "Show key hints in the status bar.",
         },
         "helixine.ime.weasel.enabled": {
           type: "boolean",
           default: false,
           scope: "application",
           description:
-            "Windows 小狼毫：普通和选择模式切换英文并拦截组字，插入模式恢复此前的中文状态。",
+            "Switch Weasel to English in Normal and Select, and restore the previous input state in Insert (Windows).",
         },
         "helixine.smartLineNumbers": {
           type: "boolean",
           default: true,
-          description: "普通和选择模式显示相对行号，插入模式显示绝对行号。",
+          description:
+            "Use relative line numbers in Normal and Select, and absolute line numbers in Insert.",
         },
       },
     },
@@ -92,13 +165,7 @@ const manifest = {
       { command: "helixine.key", title: "Helixine Key" },
     ],
     menus: { commandPalette: [{ command: "helixine.key", when: "false" }] },
-    keybindings: keys.map((x) => ({
-      ...x,
-      command: "helixine.key",
-      when:
-        "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode" +
-        (x.key === "escape" ? "" : " && helixine.mode != insert"),
-    })),
+    keybindings: bindings,
   },
 };
 require("fs").writeFileSync("package.json", JSON.stringify(manifest, null, 2));

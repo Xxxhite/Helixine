@@ -1,0 +1,207 @@
+import * as v from "vscode";
+import { Span, step, cursor } from "./core";
+import { Range, select, span } from "./objects";
+
+let last = "";
+export function lastPattern() {
+  return last;
+}
+const history: string[] = [];
+export const searchKeys = new Set([
+  "s",
+  "S",
+  "K",
+  "alt+shift+k",
+  "alt+s",
+  "/",
+  "?",
+  "n",
+  "N",
+  "*",
+  "alt+shift+8",
+]);
+const prompts: Record<string, string> = {
+  s: "Select",
+  S: "Split",
+  K: "Keep matching",
+  "alt+shift+k": "Remove matching",
+  "/": "Search",
+  "?": "Reverse search",
+};
+
+export function literal(text: string, ranges: Range[], bounded: boolean) {
+  const word = /[\p{L}\p{N}_]/u;
+  return [
+    ...new Set(
+      ranges
+        .map(({ start, end }) => {
+          const value = text.slice(start, end);
+          if (!value) return "";
+          const left =
+            bounded && word.test(value[0]) && !word.test(text[start - 1] ?? "");
+          const right =
+            bounded && word.test(value.at(-1)!) && !word.test(text[end] ?? "");
+          return (
+            (left ? "(?<![\\p{L}\\p{N}_])" : "") +
+            value.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&") +
+            (right ? "(?![\\p{L}\\p{N}_])" : "")
+          );
+        })
+        .filter(Boolean),
+    ),
+  ].join("|");
+}
+
+export function find(
+  text: string,
+  pattern: string,
+  key: string,
+  ranges: Range[],
+  spans: Span[],
+  count: number,
+  extend: boolean,
+): Span[] {
+  const regex = new RegExp(pattern, "gmu");
+  const result: Span[] = [];
+  if (["/", "?", "n", "N"].includes(key)) {
+    const backward = key === "?" || key === "N";
+    const pos = cursor(text, spans[0]);
+
+    // Forward searches usually finish on the first pass. For reverse and
+    // wrapped searches resolve the target by index without retaining all matches.
+    let total = 0,
+      previous = 0,
+      remaining = count;
+    let target: Span | undefined;
+    for (const match of text.matchAll(regex)) {
+      if (match.index < ranges[0].start) previous++;
+      total++;
+      if (!backward && match.index > pos && --remaining === 0) {
+        target = span(match.index, match.index + match[0].length);
+        break;
+      }
+    }
+    if (!total) return [];
+    if (!target) {
+      const wanted = backward ? previous - count : remaining - 1;
+      let index = ((wanted % total) + total) % total;
+      for (const match of text.matchAll(regex)) {
+        if (index-- === 0) {
+          target = span(match.index, match.index + match[0].length);
+          break;
+        }
+      }
+    }
+    if (!target) return [];
+    if (!extend) return [target];
+    const anchor = spans[0].anchor;
+    return [
+      target.anchor < anchor
+        ? span(
+            spans[0].head === anchor ? step(text, anchor, 1) : anchor,
+            target.anchor,
+          )
+        : span(anchor, target.head),
+    ];
+  }
+  for (const r of ranges) {
+    const value = text.slice(r.start, r.end);
+    regex.lastIndex = 0;
+    if (key === "K" || key === "alt+shift+k") {
+      if (regex.test(value) === (key === "K")) result.push(select(r));
+      continue;
+    }
+    let start = r.start;
+    for (const m of value.matchAll(regex)) {
+      const left = r.start + m.index;
+      const end = left + m[0].length;
+      if (key === "s") result.push(span(left, end));
+      else if (left > start) result.push(span(start, left));
+      start = end;
+    }
+    if (key !== "s" && start < r.end) result.push(span(start, r.end));
+  }
+  return result;
+}
+
+export async function search(
+  editor: v.TextEditor,
+  text: string,
+  key: string,
+  ranges: Range[],
+  spans: Span[],
+  count: number,
+  extend: boolean,
+  apply: (result: Span[]) => void,
+) {
+  const version = editor.document.version;
+  const current = () =>
+    editor === v.window.activeTextEditor && version === editor.document.version;
+  if (key === "*" || key === "alt+shift+8") {
+    last = literal(text, ranges, key === "*");
+    if (last) v.window.setStatusBarMessage("Search: " + last, 1800);
+    return;
+  }
+  const results = (pattern: string) =>
+    find(text, pattern, key, ranges, spans, count, extend);
+  if (["n", "N", "alt+s"].includes(key)) {
+    const pattern = key === "alt+s" ? "\\r?\\n" : last;
+    if (pattern) apply(results(pattern));
+    else v.window.setStatusBarMessage("No previous search", 1800);
+    return;
+  }
+  const box = v.window.createQuickPick<v.QuickPickItem>();
+  box.title = prompts[key];
+  box.placeholder = "Regular expression";
+  box.items = history.map((label) => ({ label }));
+  const viewport = editor.visibleRanges[0];
+  let accepted = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function preview(value: string) {
+    if (!current()) return false;
+    try {
+      const list = value ? results(value) : [];
+      apply(list.length ? list : spans);
+      box.title = prompts[key] + (value && !list.length ? " · No matches" : "");
+      return list.length > 0;
+    } catch {
+      box.title = prompts[key] + " · Invalid regular expression";
+      apply(spans);
+      return false;
+    }
+  }
+  await new Promise<void>((resolve) => {
+    box.onDidChangeValue((value) => {
+      clearTimeout(timer);
+      box.activeItems = [];
+      timer = setTimeout(() => preview(value), 70);
+    });
+    box.onDidAccept(() => {
+      clearTimeout(timer);
+      const value = box.activeItems[0]?.label ?? box.value;
+      if (!value) {
+        box.hide();
+        return;
+      }
+      if (!preview(value)) return;
+      if (key === "/" || key === "?") last = value;
+      const i = history.indexOf(value);
+      if (i >= 0) history.splice(i, 1);
+      history.unshift(value);
+      if (history.length > 24) history.pop();
+      accepted = true;
+      box.hide();
+    });
+    box.onDidHide(() => {
+      clearTimeout(timer);
+      if (!accepted && current()) {
+        apply(spans);
+        if (viewport)
+          editor.revealRange(viewport, v.TextEditorRevealType.AtTop);
+      }
+      box.dispose();
+      resolve();
+    });
+    box.show();
+  });
+}

@@ -2,7 +2,7 @@
   "name": "helixine",
   "displayName": "Helixine — Helix for VS Code",
   "publisher": "xxxhite",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Selection-first modal editing for VS Code",
   "engines": {
     "vscode": "^1.95.0"
@@ -22,7 +22,7 @@
     "test": "npm run build && node --test tests/*.test.cjs",
     "build": "tsc && node build-native.cjs",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license"
+    "package": "vsce package --readme-path README.en.md --no-dependencies --allow-missing-repository --skip-license"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
@@ -40,23 +40,23 @@
           "type": "string",
           "scope": "application",
           "default": "",
-          "description": "可选的 Helix TOML 绝对路径，读取 keys.normal 和 keys.select 的常用命令。"
+          "description": "Absolute path to a Helix TOML file. Supports common keys.normal and keys.select mappings."
         },
         "helixine.prefixHints": {
           "type": "boolean",
           "default": true,
-          "description": "在状态栏显示组合键提示。"
+          "description": "Show key hints in the status bar."
         },
         "helixine.ime.weasel.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "description": "Windows 小狼毫：普通和选择模式切换英文并拦截组字，插入模式恢复此前的中文状态。"
+          "description": "Switch Weasel to English in Normal and Select, and restore the previous input state in Insert (Windows)."
         },
         "helixine.smartLineNumbers": {
           "type": "boolean",
           "default": true,
-          "description": "普通和选择模式显示相对行号，插入模式显示绝对行号。"
+          "description": "Use relative line numbers in Normal and Select, and absolute line numbers in Insert."
         }
       }
     },
@@ -84,730 +84,910 @@
     },
     "keybindings": [
       {
-        "args": "a",
         "key": "a",
+        "args": "a",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "b",
         "key": "b",
+        "args": "b",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "c",
         "key": "c",
+        "args": "c",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "d",
         "key": "d",
+        "args": "d",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "e",
         "key": "e",
+        "args": "e",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "f",
         "key": "f",
+        "args": "f",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "g",
         "key": "g",
+        "args": "g",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "h",
         "key": "h",
+        "args": "h",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "i",
         "key": "i",
+        "args": "i",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "j",
         "key": "j",
+        "args": "j",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "k",
         "key": "k",
+        "args": "k",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "l",
         "key": "l",
+        "args": "l",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "m",
         "key": "m",
+        "args": "m",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "n",
         "key": "n",
+        "args": "n",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "o",
         "key": "o",
+        "args": "o",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "p",
         "key": "p",
+        "args": "p",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "q",
         "key": "q",
+        "args": "q",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "r",
         "key": "r",
+        "args": "r",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "s",
         "key": "s",
+        "args": "s",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "t",
         "key": "t",
+        "args": "t",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "u",
         "key": "u",
+        "args": "u",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "v",
         "key": "v",
+        "args": "v",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "w",
         "key": "w",
+        "args": "w",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "x",
         "key": "x",
+        "args": "x",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "y",
         "key": "y",
+        "args": "y",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "z",
         "key": "z",
+        "args": "z",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "0",
         "key": "0",
+        "args": "0",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "1",
         "key": "1",
+        "args": "1",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "2",
         "key": "2",
+        "args": "2",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "3",
         "key": "3",
+        "args": "3",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "4",
         "key": "4",
+        "args": "4",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "5",
         "key": "5",
+        "args": "5",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "6",
         "key": "6",
+        "args": "6",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "7",
         "key": "7",
+        "args": "7",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "8",
         "key": "8",
+        "args": "8",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "9",
         "key": "9",
+        "args": "9",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "`",
         "key": "`",
+        "args": "`",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "-",
         "key": "-",
+        "args": "-",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "=",
         "key": "=",
+        "args": "=",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "[",
         "key": "[",
+        "args": "[",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "]",
         "key": "]",
+        "args": "]",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "\\",
         "key": "\\",
+        "args": "\\",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": ";",
         "key": ";",
+        "args": ";",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "'",
         "key": "'",
+        "args": "'",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": ",",
         "key": ",",
+        "args": ",",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": ".",
         "key": ".",
+        "args": ".",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "/",
         "key": "/",
+        "args": "/",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "A",
         "key": "shift+a",
+        "args": "A",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "B",
         "key": "shift+b",
+        "args": "B",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "C",
         "key": "shift+c",
+        "args": "C",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "D",
         "key": "shift+d",
+        "args": "D",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "E",
         "key": "shift+e",
+        "args": "E",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "F",
         "key": "shift+f",
+        "args": "F",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "G",
         "key": "shift+g",
+        "args": "G",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "H",
         "key": "shift+h",
+        "args": "H",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "I",
         "key": "shift+i",
+        "args": "I",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "J",
         "key": "shift+j",
+        "args": "J",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "K",
         "key": "shift+k",
+        "args": "K",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "L",
         "key": "shift+l",
+        "args": "L",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "M",
         "key": "shift+m",
+        "args": "M",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "N",
         "key": "shift+n",
+        "args": "N",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "O",
         "key": "shift+o",
+        "args": "O",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "P",
         "key": "shift+p",
+        "args": "P",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "Q",
         "key": "shift+q",
+        "args": "Q",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "R",
         "key": "shift+r",
+        "args": "R",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "S",
         "key": "shift+s",
+        "args": "S",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "T",
         "key": "shift+t",
+        "args": "T",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "U",
         "key": "shift+u",
+        "args": "U",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "V",
         "key": "shift+v",
+        "args": "V",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "W",
         "key": "shift+w",
+        "args": "W",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "X",
         "key": "shift+x",
+        "args": "X",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "Y",
         "key": "shift+y",
+        "args": "Y",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "Z",
         "key": "shift+z",
+        "args": "Z",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": ")",
         "key": "shift+0",
+        "args": ")",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "!",
         "key": "shift+1",
+        "args": "!",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "@",
         "key": "shift+2",
+        "args": "@",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "#",
         "key": "shift+3",
+        "args": "#",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "$",
         "key": "shift+4",
+        "args": "$",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "%",
         "key": "shift+5",
+        "args": "%",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "^",
         "key": "shift+6",
+        "args": "^",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "&",
         "key": "shift+7",
+        "args": "&",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "*",
         "key": "shift+8",
+        "args": "*",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "(",
         "key": "shift+9",
+        "args": "(",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "~",
         "key": "shift+`",
+        "args": "~",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "_",
         "key": "shift+-",
+        "args": "_",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "+",
         "key": "shift+=",
+        "args": "+",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "{",
         "key": "shift+[",
+        "args": "{",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "}",
         "key": "shift+]",
+        "args": "}",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "|",
         "key": "shift+\\",
+        "args": "|",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": ":",
         "key": "shift+;",
+        "args": ":",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "\"",
         "key": "shift+'",
+        "args": "\"",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "<",
         "key": "shift+,",
+        "args": "<",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": ">",
         "key": "shift+.",
+        "args": ">",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
-        "args": "?",
         "key": "shift+/",
+        "args": "?",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
       },
       {
         "key": "space",
         "args": " ",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert || helixine.register)"
+      },
+      {
+        "key": "ctrl+w",
+        "args": "ctrl+w",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "ctrl+b",
+        "args": "ctrl+b",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "ctrl+f",
+        "args": "ctrl+f",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "ctrl+s",
+        "args": "ctrl+s",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "ctrl+c",
+        "args": "ctrl+c",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "ctrl+v",
+        "args": "ctrl+v",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "ctrl+h",
+        "args": "ctrl+h",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "ctrl+j",
+        "args": "ctrl+j",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "ctrl+k",
+        "args": "ctrl+k",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "ctrl+l",
+        "args": "ctrl+l",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "ctrl+q",
+        "args": "ctrl+q",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "ctrl+t",
+        "args": "ctrl+t",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.window"
+      },
+      {
+        "key": "alt+shift+8",
+        "args": "alt+shift+8",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "alt+shift+;",
+        "args": "alt+shift+;",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "alt+x",
+        "args": "alt+x",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
+      },
+      {
+        "key": "alt+shift+j",
+        "args": "alt+shift+j",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+shift+c",
         "args": "alt+shift+c",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+shift+k",
         "args": "alt+shift+k",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+shift+9",
         "args": "alt+shift+9",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+shift+0",
         "args": "alt+shift+0",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+,",
         "args": "alt+,",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+-",
         "args": "alt+-",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+shift+-",
         "args": "alt+shift+-",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+`",
         "args": "alt+`",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+a",
         "args": "ctrl+a",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+x",
         "args": "ctrl+x",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+o",
         "args": "ctrl+o",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+i",
         "args": "ctrl+i",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+/",
         "args": "ctrl+/",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+c",
         "args": "alt+c",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+.",
         "args": "alt+.",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+j",
         "args": "alt+j",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+k",
         "args": "alt+k",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+d",
         "args": "alt+d",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+m",
         "args": "alt+m",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+o",
         "args": "alt+o",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+i",
         "args": "alt+i",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+s",
         "args": "alt+s",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "alt+;",
         "args": "alt+;",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+d",
         "args": "ctrl+d",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "ctrl+u",
         "args": "ctrl+u",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode && helixine.mode != insert"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && helixine.mode != insert"
       },
       {
         "key": "escape",
         "args": "escape",
         "command": "helixine.key",
-        "when": "editorTextFocus && !editorReadonly && !inSnippetMode && !suggestWidgetVisible && !renameInputVisible && helixine.mode"
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode"
+      },
+      {
+        "key": "tab",
+        "args": "tab",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register && !editorTabMovesFocus && !inlineSuggestionVisible"
+      },
+      {
+        "key": "shift+tab",
+        "args": "shift+tab",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register && !editorTabMovesFocus && !inlineSuggestionVisible"
+      },
+      {
+        "key": "ctrl+w",
+        "args": "ctrl+w",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && helixine.mode == insert"
+      },
+      {
+        "key": "alt+backspace",
+        "args": "alt+backspace",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "alt+d",
+        "args": "alt+d",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "alt+delete",
+        "args": "alt+delete",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+u",
+        "args": "ctrl+u",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+k",
+        "args": "ctrl+k",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+h",
+        "args": "ctrl+h",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+d",
+        "args": "ctrl+d",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+j",
+        "args": "ctrl+j",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+r",
+        "args": "ctrl+r",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+x",
+        "args": "ctrl+x",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
+      },
+      {
+        "key": "ctrl+s",
+        "args": "ctrl+s",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode == insert && !helixine.register"
       }
     ]
   }

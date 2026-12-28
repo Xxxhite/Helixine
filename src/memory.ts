@@ -78,7 +78,8 @@ export class History {
   ) {
     const events = this.macros.get(name);
     if (!events?.length || this.replaying || this.recording) return;
-    if (count * events.length > 10000) throw Error("宏回放超过 10000 步");
+    if (count * events.length > 10000)
+      throw Error("Macro exceeds 10,000 steps");
     this.replaying = true;
     try {
       for (let i = 0; i < count; i++)

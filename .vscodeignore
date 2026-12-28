@@ -8,3 +8,4 @@ Preview.cmd
 build-native.cjs
 tests/**
 .gitignore
+README.md

@@ -121,7 +121,8 @@ export function plan(replacements: Replacement[]) {
   let delta = 0,
     previousEnd = 0;
   for (const { start, end, value, index } of sorted) {
-    if (start < previousEnd || start > end) throw Error("选区重叠，未修改文本");
+    if (start < previousEnd || start > end)
+      throw Error("Overlapping selections. No changes made.");
     spans[index] = span(start + delta, start + delta + value.length);
     previousEnd = end;
     delta += value.length - (end - start);
