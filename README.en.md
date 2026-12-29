@@ -31,7 +31,7 @@ Ctrl+A and Ctrl+X adjust each selection by the count. Select the entire integer 
 | Space j / Ctrl+O / Ctrl+I | Pick a jump or move backward and forward within the current group, restoring all selections |
 | :help | Browse commands |
 
-In Normal mode, `2w` selects the last motion. Use `v2w` to extend across both. Paste, replace and surround keep the result selected, including any added delimiters.
+In Normal mode, `2w` selects the last motion. Use `v2w` to extend across both. The r command replaces each selected grapheme, including line breaks. Use Alt+S before r to split lines. Paste, replace and surround keep the result selected, including any added delimiters.
 
 Use % then Alt+S to split a document into lines. Run `:sort -i -r` for descending case-insensitive order. The long flags are `--insensitive` and `--reverse`. Press ( or ) to change the primary selection. Alt+( and Alt+) rotate contents in document order. A count sets the group size, so 3 Alt+( rotates each group of three one place left. Use & to align multiple columns by display width.
 

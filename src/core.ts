@@ -5,17 +5,40 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 export function step(text: string, at: number, direction: number) {
   if (direction < 0) {
     if (!at) return 0;
+    // Adjacent ASCII units are separate graphemes except for CRLF. Keep
+    // Unicode boundaries on the segmenter path, including combining marks.
+    if (
+      text.charCodeAt(at - 1) < 128 &&
+      (at === 1 || text.charCodeAt(at - 2) < 128)
+    ) {
+      return text[at - 1] === "\n" && text[at - 2] === "\r" ? at - 2 : at - 1;
+    }
     return (
       segmenter
         .segment(text.slice(Math.max(0, at - 128), at))
         .containing(Math.min(at, 128) - 1)!.index + Math.max(0, at - 128)
     );
   }
+  if (at >= text.length) return text.length;
+  if (
+    text.charCodeAt(at) < 128 &&
+    (at + 1 === text.length || text.charCodeAt(at + 1) < 128)
+  ) {
+    return text[at] === "\r" && text[at + 1] === "\n" ? at + 2 : at + 1;
+  }
   return (
     at +
     (segmenter.segment(text.slice(at, at + 128)).containing(0)?.segment
       .length ?? 0)
   );
+}
+
+export function graphemeCount(text: string) {
+  if (!/[^\x00-\x7f]/.test(text))
+    return text.length - (text.match(/\r\n/g)?.length ?? 0);
+  let count = 0;
+  for (const _ of segmenter.segment(text)) count++;
+  return count;
 }
 
 export function bounds(s: Span) {

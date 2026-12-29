@@ -6,7 +6,7 @@ import { navigate, remember } from "./navigation";
 import { search, searchKeys, lastPattern, loadSearch } from "./search";
 import { WordLabels } from "./labels";
 
-import { Span, Mode, bounds, cursor, move, step } from "./core";
+import { Span, Mode, bounds, cursor, move, step, graphemeCount } from "./core";
 import { WeaselInput } from "./weasel";
 import { commandLine, Numbers, loadCommands } from "./commands";
 import { pipes, pipe } from "./shell";
@@ -741,12 +741,9 @@ async function dispatch(
       ranges.map(({ start, end }, index) => {
         let value = "";
         if (pending === "r") {
-          if (input.length !== 1)
+          if (graphemeCount(input) !== 1)
             throw Error("Expected a single replacement character");
-          for (let pos = start; pos < end; pos = step(text, pos, 1)) {
-            const char = text.slice(pos, step(text, pos, 1));
-            value += char.includes("\n") ? char : input;
-          }
+          value = input.repeat(graphemeCount(text.slice(start, end)));
         }
         if (["p", "P", "R"].includes(key)) {
           value = register[index % register.length].repeat(times);

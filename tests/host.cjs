@@ -113,6 +113,9 @@ exports.run = async () => {
     });
     await check("sort flags and primary", "bbb\na\nCC\nzz", async () => {
       await keys("%", "alt+s", ")");
+      assert.equal(editor.selections.length, 4);
+      assert.equal(selection(), "a");
+      assert.equal(editor === v.window.activeTextEditor, true);
       await run("helixine.command", "sort -r -i");
       assert.equal(text(), "zz\nCC\nbbb\na");
       assert.equal(selection(), "CC");
@@ -164,6 +167,20 @@ exports.run = async () => {
         ],
       );
     });
+    await check(
+      "many selections, sort and undo",
+      Array.from({ length: 600 }, (_, i) => String(1000 - i)).join("\n"),
+      async () => {
+        const initial = text();
+        await keys("%", "alt+s");
+        assert.equal(editor.selections.length, 600);
+        await run("helixine.command", "sort -r");
+        assert.equal(text(), initial.split("\n").sort().reverse().join("\n"));
+        assert.equal(editor.selections.length, 600);
+        await keys("u");
+        assert.equal(text(), initial);
+      },
+    );
     await check("registers", "cat dog", async () => {
       await keys("m", "i", "w", '"', "a", "y");
       place(4);
@@ -225,11 +242,13 @@ exports.run = async () => {
       assert.equal(text(), "xbc\nxef\nxhi");
     });
     await check(
-      "replace preserves emoji and line endings",
+      "replace counts emoji and CRLF as one grapheme each",
       "😄a\r\n好",
       async () => {
         await keys("%", "r", "z");
-        assert.equal(text(), "zz\nz");
+        assert.equal(text(), "zzzz");
+        await keys("u");
+        assert.equal(text(), "😄a\n好");
       },
     );
     const colon = (value) => run("helixine.command", value);

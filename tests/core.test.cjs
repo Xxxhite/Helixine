@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { move, step } = require("../out/core");
+const { move, step, graphemeCount } = require("../out/core");
 const {
   span,
   objectAt,
@@ -15,6 +15,15 @@ const {
 } = require("../out/objects");
 
 test("CRLF and graphemes stay intact", () => {
+  const mixed = "a\r\n你e\u0301👨‍👩‍👧z";
+  assert.equal(graphemeCount(mixed), 6);
+  assert.equal(graphemeCount("a\r\nb"), 3);
+  let position = 0;
+  for (const { segment, index } of new Intl.Segmenter().segment(mixed)) {
+    position = step(mixed, position, 1);
+    assert.equal(position, index + segment.length);
+    assert.equal(step(mixed, position, -1), index);
+  }
   for (const value of ["\r\n", "😄", "👨‍👩‍👧", "e\u0301", "你"]) {
     assert.equal(step(value, 0, 1), value.length);
     assert.equal(step(value, value.length, -1), 0);
