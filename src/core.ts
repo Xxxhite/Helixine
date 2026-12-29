@@ -13,11 +13,18 @@ export function step(text: string, at: number, direction: number) {
     ) {
       return text[at - 1] === "\n" && text[at - 2] === "\r" ? at - 2 : at - 1;
     }
-    return (
-      segmenter
-        .segment(text.slice(Math.max(0, at - 128), at))
-        .containing(Math.min(at, 128) - 1)!.index + Math.max(0, at - 128)
-    );
+    const left = Math.max(0, at - 128);
+    const cluster = segmenter
+      .segment(text.slice(left, at))
+      .containing(at - left - 1)!;
+    if (
+      left &&
+      (!cluster.index ||
+        text[left + cluster.index - 1] === "\u200d" ||
+        /\p{Regional_Indicator}/u.test(cluster.segment))
+    )
+      return segmenter.segment(text).containing(at - 1)!.index;
+    return left + cluster.index;
   }
   if (at >= text.length) return text.length;
   if (
@@ -26,11 +33,11 @@ export function step(text: string, at: number, direction: number) {
   ) {
     return text[at] === "\r" && text[at + 1] === "\n" ? at + 2 : at + 1;
   }
-  return (
-    at +
-    (segmenter.segment(text.slice(at, at + 128)).containing(0)?.segment
-      .length ?? 0)
-  );
+  const cluster = segmenter.segment(text.slice(at, at + 128)).containing(0)!;
+  // The window may end inside a combining sequence or a surrogate pair.
+  if (cluster.segment.length >= 127 && at + 128 < text.length)
+    return at + segmenter.segment(text.slice(at)).containing(0)!.segment.length;
+  return at + cluster.segment.length;
 }
 
 export function graphemeCount(text: string) {

@@ -1,6 +1,8 @@
 # Helixine
 
-VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.2.0。试用前先在当前配置中禁用其他模态编辑插件。
+VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.2.2。试用前先在当前配置中禁用其他模态编辑插件。
+
+行号跳转支持五位及以上的行号，例如 `10000gg`。其他命令的重复次数上限为 9999，超出时会提示并取消执行。
 
 **从 0.1.2 升级请注意**　普通或选择模式下，`Alt+d` 现在会删除选区并保留原寄存器。要添加下一个匹配项，用 VS Code 的 `Ctrl+d` 会触发本插件的半页移动，请改用 `s` 在选区内批量选择，或给 VS Code 的 `editor.action.addSelectionToNextFindMatch` 单独绑键。
 
@@ -50,11 +52,13 @@ VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.2.0。试用前�
 
 ### 实验性固定浮窗（默认关闭）
 
-在 Windows 桌面版 VS Code 中按 Ctrl+Shift+P，执行 `Helixine: Enable Experimental Overlay`。确认后选择 Reload Window。保留 `helixine.hints.position` 为 `bottomRight`，按 g 等待 300 毫秒。浮窗以活动 Monaco 编辑区为锚点，短文件也可以在空白区域显示完整菜单。需要显示 VS Code 状态栏。
+在 Windows 桌面版 VS Code 中按 Ctrl+Shift+P，执行 `Helixine: Enable Experimental Overlay`。确认后保存工作，通过文件菜单退出整个 VS Code，再重新打开。仅重载窗口可能沿用旧样式。保留 `helixine.hints.position` 为 `bottomRight`，按 g 等待 300 毫秒。浮窗以活动 Monaco 编辑区为锚点，短文件也可以在空白区域显示完整菜单。需要显示 VS Code 状态栏。
+
+浮窗在启用时读取用户级编辑器字体，字号比编辑器小 1px。更换字体或字号后，再次执行启用命令并完全重启 VS Code。
 
 仅在确认启用后才会备份并修改安装目录内的 `workbench.desktop.main.css`。备份保存在扩展的全局存储目录。样式文件由同一安装下的窗口共享，可能触发安装完整性警告。该功能依赖 VS Code 内部布局和 CSS 锚点定位。在当前 Windows 版 1.151.1 测试过，其他版本、主题和布局可能有差异。更新或其他样式扩展覆盖补丁后，重新加载会回到默认提示；不会自动重新注入。
 
-关闭或卸载插件前，先执行 `Helixine: Remove Experimental Overlay` 并重载相关窗口。这个命令只移除 Helixine 加入的样式。仅关闭提示或更换提示位置不会移除样式。
+关闭或卸载插件前，先执行 `Helixine: Remove Experimental Overlay` 并完全退出并重启 VS Code。这个命令只移除 Helixine 加入的样式。仅关闭提示或更换提示位置不会移除样式。
 
 ## 三种模式
 

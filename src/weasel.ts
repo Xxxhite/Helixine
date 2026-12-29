@@ -8,8 +8,14 @@ class WeaselBridge {
   private child: ChildProcessWithoutNullStreams;
   private pending: Array<(result: string) => void> = [];
   private stopped = false;
+  get unavailable() {
+    return this.stopped;
+  }
 
-  constructor(path: string, pid: string) {
+  constructor(
+    private path: string,
+    private pid: string,
+  ) {
     this.child = spawn(path, [pid], { windowsHide: true });
     this.child.on("error", (error) => {
       console.warn("Helixine Weasel", error);
@@ -20,6 +26,10 @@ class WeaselBridge {
     createInterface({ input: this.child.stdout }).on("line", (line) => {
       this.pending.shift()?.(line);
     });
+  }
+
+  restart() {
+    return new WeaselBridge(this.path, this.pid);
   }
 
   private close() {
@@ -50,6 +60,7 @@ class WeaselBridge {
 
 export class WeaselInput {
   private bridge?: WeaselBridge;
+  private retryAfter = 0;
   private hooks: v.Disposable[] = [];
   constructor(
     private context: v.ExtensionContext,
@@ -86,7 +97,7 @@ export class WeaselInput {
         !v.window.state.focused
       )
         return false;
-      const profile = await bridge.request("check");
+      const profile = await this.bridge?.request("check");
       return profile === "weasel";
     };
     try {
@@ -122,6 +133,11 @@ export class WeaselInput {
   }
   async sync() {
     if (!this.bridge || !v.window.state.focused) return;
+    if (this.bridge.unavailable) {
+      if (Date.now() < this.retryAfter) return;
+      this.retryAfter = Date.now() + 3000;
+      this.bridge = this.bridge.restart();
+    }
     const result = await this.bridge.request(
       this.mode() === "insert" || !v.window.activeTextEditor
         ? "restore"

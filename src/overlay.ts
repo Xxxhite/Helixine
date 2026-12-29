@@ -12,7 +12,8 @@ import * as v from "vscode";
 
 const begin = "/* Helixine overlay: begin */";
 const end = "/* Helixine overlay: end */";
-const block = `
+const originalFont = "font: 14px/1.5 var(--monaco-monospace-font);";
+const template = `
 ${begin}
 @supports (position-anchor: --helixine-editor) {
   .editor-group-container.active .editor-instance .monaco-editor > .overflow-guard > .monaco-scrollable-element {
@@ -44,7 +45,7 @@ ${begin}
     background-image: linear-gradient(var(--vscode-editorWidget-background), var(--vscode-editorWidget-background)) !important;
     backdrop-filter: blur(14px);
     opacity: 1 !important;
-    font: 14px/1.5 var(--monaco-monospace-font);
+    ${originalFont}
   }
   .statusbar-item[id$="helixine.overlay"] > a { display: none !important; }
   .statusbar-item[id$="helixine.overlay"]::after {
@@ -58,6 +59,35 @@ ${begin}
 }
 ${end}
 `;
+
+// The stylesheet is shared across workspaces. Only use user-level settings.
+function overlayBlock() {
+  const editor = v.workspace.getConfiguration("editor");
+  const family = editor.inspect<string>("fontFamily");
+  const size = editor.inspect<number>("fontSize");
+  const pixels = size?.globalValue ?? size?.defaultValue ?? 14;
+  const fontSize = Number.isFinite(pixels) ? Math.max(1, pixels - 1) : 14;
+  const names = (family?.globalValue ?? family?.defaultValue ?? "")
+    .split(",")
+    .map((name) => name.trim().replace(/^(['"])(.*)\1$/, "$2"))
+    .filter((name) => /^[\p{L}\p{M}\p{N} ._-]+$/u.test(name))
+    .filter((name) => name !== "monospace")
+    .map((name) => `"${name}"`);
+  names.push("monospace");
+  return template.replace(
+    originalFont,
+    `font: ${fontSize}px/1.5 ${names.join(", ")} !important;`,
+  );
+}
+
+function isOverlay(value: string) {
+  return (
+    value.replace(
+      /font: \d+(?:\.\d+)?px\/1\.5 (?:"[\p{L}\p{M}\p{N} ._-]+", )*monospace !important;/u,
+      originalFont,
+    ) === template.trim()
+  );
+}
 
 export const stylesheet = join(
   v.env.appRoot,
@@ -80,7 +110,7 @@ function withoutOverlay(source: string) {
   )
     throw Error("Inconsistent Helixine CSS markers. No changes made.");
   const after = finish + end.length;
-  if (source.slice(start, after) !== block.trim())
+  if (!isOverlay(source.slice(start, after)))
     throw Error(
       "The Helixine CSS block was modified externally. No changes made.",
     );
@@ -93,7 +123,7 @@ function withoutOverlay(source: string) {
 export async function updateOverlay(enable: boolean, storage: string) {
   const source = await readFile(stylesheet, "utf8");
   const clean = withoutOverlay(source);
-  const result = enable ? clean + block : clean;
+  const result = enable ? clean + overlayBlock() : clean;
   if (result === source) return;
   const id = randomUUID();
   if (enable) {
@@ -119,12 +149,23 @@ export async function registerOverlay(
   activate: (enabled: boolean) => void,
 ) {
   const key = "overlayStylesheet";
-  if (context.globalState.get(key) === stylesheet) {
-    const installed = await readFile(stylesheet, "utf8").then(
-      (text) => text.includes(block),
-      () => false,
-    );
-    activate(installed);
+  const saved = context.globalState.get<string>(key);
+  if (saved) {
+    try {
+      const text = await readFile(stylesheet, "utf8");
+      if (withoutOverlay(text) !== text) {
+        activate(true);
+      } else {
+        await context.globalState.update(key, undefined);
+        void v.window.showInformationMessage(
+          "Helixine: Overlay styles are missing. Using standard hints. Run Helixine: Enable Experimental Overlay to restore them.",
+        );
+      }
+    } catch (error) {
+      void v.window.showWarningMessage(
+        "Helixine: Using standard hints. " + String(error),
+      );
+    }
   }
   let busy = false;
   async function change(enable: boolean) {
@@ -144,14 +185,9 @@ export async function registerOverlay(
       await updateOverlay(enable, context.globalStorageUri.fsPath);
       await context.globalState.update(key, enable ? stylesheet : undefined);
       if (!enable) activate(false);
-      const reload = "Reload Window";
-      if (
-        (await v.window.showInformationMessage(
-          "Helixine: Reload any open windows to apply this change.",
-          reload,
-        )) === reload
-      )
-        await v.commands.executeCommand("workbench.action.reloadWindow");
+      void v.window.showInformationMessage(
+        "Helixine: Save your work, exit VS Code completely, then reopen it to apply the change. Reload Window may reuse cached styles.",
+      );
     } catch (error) {
       v.window.showErrorMessage("Helixine overlay: " + String(error));
     } finally {

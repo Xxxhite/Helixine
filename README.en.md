@@ -10,6 +10,8 @@ Search Settings for `helixine.statusBar` to change each mode label and text colo
 
 ## Everyday editing
 
+Line jumps accept five or more digits, for example `10000gg`. Other commands reject repeat counts above 9999.
+
 Ctrl+A and Ctrl+X adjust each selection by the count. Select the entire integer (decimal, `0b`, `0o`, or `0x`), date, or time. A cursor alone targets one character. Dates change by days and times or combined date and time values change by minutes. For example, `2024-02-29 23:59:10` becomes `2024-03-01 00:00:10`.
 
 | Keys | Action |
@@ -59,11 +61,13 @@ In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter sele
 
 ## Experimental overlay
 
-Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Run **Helixine: Enable Experimental Overlay**, confirm the change and reload the window. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
+Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Run **Helixine: Enable Experimental Overlay**, confirm the change, save your work, then fully quit and reopen VS Code. Reload Window may reuse cached styles. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
+
+The overlay uses the user-level editor font at 1px below the editor size. After changing either setting, run the enable command again and fully restart VS Code.
 
 This command backs up the shared `workbench.desktop.main.css` in extension global storage and adds a CSS block to the installation. It can trigger an integrity warning. Tested on Windows with VS Code 1.151.1. Internal layout changes, themes or updates may affect positioning or remove the patch. Helixine never reinstalls it automatically.
 
-Before disabling or uninstalling, run **Helixine: Remove Experimental Overlay** and reload all affected windows. This removes only the Helixine block. Hiding hints does not remove the patch.
+Before disabling or uninstalling, run **Helixine: Remove Experimental Overlay** and fully quit and reopen VS Code. This removes only the Helixine block. Hiding hints does not remove the patch.
 
 ## Settings
 

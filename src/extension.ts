@@ -326,7 +326,10 @@ async function dispatch(
     anchor: offset(s.anchor),
     head: offset(s.active),
   }));
-  if (labels.accept(editor, input, mode === "select")) return;
+  if (labels.accept(editor, input, mode === "select")) {
+    if (!repeated) history.key(input);
+    return;
+  }
   if (mode !== "insert" && !prefix && input === "Q" && !history.replaying) {
     history.toggle(registerName || "@");
     count = registerName = "";
@@ -337,6 +340,7 @@ async function dispatch(
   if (input === "escape") {
     registerName = "";
     if (prefix) {
+      if (!repeated && mode !== "insert") history.key("escape");
       prefix = count = "";
       showMode();
       await clearContexts();
@@ -366,7 +370,7 @@ async function dispatch(
     return;
   }
   if (!prefix && /^\d$/.test(input) && (count || input !== "0")) {
-    count = (count + input).slice(0, 4);
+    count += input;
     showMode();
     return;
   }
@@ -425,6 +429,11 @@ async function dispatch(
   prefix = count = "";
   showMode();
   if (pending.startsWith("ctrl+w")) await clearContexts();
+  const lineJump = key === "gg" || key === "G" || key === "ge";
+  if (times > 9999 && !lineJump) {
+    v.window.setStatusBarMessage("Repeat count exceeds 9999", 2500);
+    return;
+  }
   if (pending === "Z" || pending === "z") {
     if (pending === "Z") {
       prefix = "Z";
@@ -448,6 +457,19 @@ async function dispatch(
     lastMotion = [pending, input];
   if (await navigate(editor, key, times, mode === "select")) return;
   if (["gg", "ge", "G", "gd", "gi", "gy", "gr"].includes(key)) remember(editor);
+  if (lineJump) {
+    resetColumn(editor);
+    const last = doc.lineCount - 1;
+    const end = last > 0 && doc.lineAt(last).text === "" ? last - 1 : last;
+    const line =
+      key === "ge" ? end : numbered ? times - 1 : key === "gg" ? 0 : end;
+    const target = offset(doc.lineAt(Math.min(last, line)).range.start);
+    if (mode === "select") {
+      const text = doc.getText();
+      apply(spans.map((s) => move(text, s, key, times, true, target)));
+    } else apply([point(target)]);
+    return;
+  }
   if (["j", "k", "gj", "gk"].includes(key)) {
     const down = key.endsWith("j");
     const wrap = v.workspace
@@ -574,13 +596,14 @@ async function dispatch(
     );
   }
   if (key === "alt+shift+j") {
-    const edits: v.Range[] = [];
+    const joins = new Map<number, v.Range>();
     for (const sel of editor.selections) {
       const last = Math.min(
         doc.lineCount - 1,
         sel.isEmpty ? sel.start.line + times : sel.end.line,
       );
       for (let n = sel.start.line; n < last; n++) {
+        if (joins.has(n)) continue;
         const line = doc.lineAt(n),
           next = doc.lineAt(n + 1);
         const start = line.range.start.with(
@@ -591,11 +614,19 @@ async function dispatch(
           undefined,
           next.firstNonWhitespaceCharacterIndex,
         );
-        if (!edits.some((r) => r.start.line === n))
-          edits.push(new v.Range(start, end));
+        joins.set(n, new v.Range(start, end));
       }
     }
-    edits.sort((a, b) => a.start.compareTo(b.start));
+    const edits: v.Range[] = [];
+    for (const range of [...joins.values()].sort((a, b) =>
+      a.start.compareTo(b.start),
+    )) {
+      const previous = edits.at(-1);
+      // A whitespace-only line belongs to both adjacent joins.
+      if (previous && range.start.isBeforeOrEqual(previous.end))
+        edits[edits.length - 1] = previous.union(range);
+      else edits.push(range);
+    }
     let delta = 0;
     const result = edits.map((range) => {
       const anchor = offset(range.start) + delta;
@@ -611,6 +642,11 @@ async function dispatch(
       apply(result);
     return;
   }
+  if (key === ",") return apply([spans[0]]);
+  if (key === "%")
+    return apply([
+      { anchor: 0, head: offset(doc.lineAt(doc.lineCount - 1).range.end) },
+    ]);
   const text = doc.getText();
   const version = doc.version;
   const current = () =>
@@ -626,8 +662,6 @@ async function dispatch(
   }
   if (await advanced(editor, text, spans, ranges, key, times, apply, numbered))
     return;
-  if (key === "%") return apply([{ anchor: 0, head: text.length }]);
-  if (key === ",") return apply([spans[0]]);
   if (key === ";") return apply(spans.map((s) => point(cursor(text, s))));
   if (key === "alt+;")
     return apply(spans.map((s) => ({ head: s.anchor, anchor: s.head })));
@@ -789,9 +823,6 @@ async function dispatch(
       "E",
       "x",
       "X",
-      "gg",
-      "ge",
-      "G",
       "gh",
       "gl",
       "gs",
@@ -803,15 +834,6 @@ async function dispatch(
     spans.map((s) => {
       const pos = cursor(text, s);
       let target: number | undefined;
-      if (key === "gg" || key === "G" || key === "ge") {
-        const last = doc.lineCount - 1 - Number(text.endsWith("\n"));
-        const line =
-          key === "ge" ? last : numbered ? times - 1 : key === "gg" ? 0 : last;
-        target = offset(
-          doc.lineAt(Math.max(0, Math.min(doc.lineCount - 1, line))).range
-            .start,
-        );
-      }
       if (find) {
         const forward = pending === pending.toLowerCase();
         target = pos;

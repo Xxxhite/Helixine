@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.2.2
+
+- Preserve cancelled prefixes and word jump labels during macro playback.
+- Honor long line numbers such as `10000gg`. Reject repeat counts above 9999 instead of silently truncating them.
+- Merge overlapping edits when joining across blank lines with Alt+Shift+J.
+- Keep long combining sequences intact when moving by character.
+- Avoid reading the whole document for normal-mode line jumps, selecting all and keeping the primary selection.
+- Retry the Weasel helper on a subsequent mode or focus change after an unexpected exit.
+- Report missing or modified overlay styles and use standard hints without reinjecting CSS.
+
+## 1.2.1
+
+- Use the user-level editor font at one pixel below the editor size when enabling the overlay.
+- Clarify that applying stylesheet changes can require a full VS Code restart.
+
+## 1.2.0
+
+- Add an optional editor-anchored hint overlay with explicit installation and removal commands.
