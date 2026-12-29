@@ -2,7 +2,7 @@
   "name": "helixine",
   "displayName": "Helixine — Helix for VS Code",
   "publisher": "xxxhite",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Selection-first modal editing for VS Code",
   "engines": {
     "vscode": "^1.95.0"
@@ -652,6 +652,54 @@
         "args": " ",
         "command": "helixine.key",
         "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && ((helixine.mode != insert || helixine.register) || helixine.insertKeys =~ /,32,/)"
+      },
+      {
+        "key": "left",
+        "args": "left",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "right",
+        "args": "right",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "up",
+        "args": "up",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "down",
+        "args": "down",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "home",
+        "args": "home",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "end",
+        "args": "end",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "pageup",
+        "args": "pageup",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
+      },
+      {
+        "key": "pagedown",
+        "args": "pagedown",
+        "command": "helixine.key",
+        "when": "editorTextFocus && !editorReadonly && !renameInputVisible && !inSnippetMode && !suggestWidgetVisible && !isComposing && helixine.mode && (helixine.mode != insert)"
       },
       {
         "key": "ctrl+w",

@@ -310,6 +310,12 @@ exports.run = async () => {
       assert.equal(text(), "a\nc");
       await keys("escape");
     });
+    await check("separate insert sessions", "abc", async () => {
+      await keys("i", "Z", "escape", "i", "Y", "escape", "u");
+      assert.equal(text(), "Zabc");
+      await keys("i", "escape", "u");
+      assert.equal(text(), "abc");
+    });
     await check("insert undo checkpoint", "x", async () => {
       await keys("A", "a", "ctrl+s", "b", "escape", "u");
       await wait(90);
@@ -346,6 +352,58 @@ exports.run = async () => {
         assert.equal(editor.selection.active.line, 0);
         await keys("3", "g", "|");
         assert.equal(editor.selection.active.character, 2);
+      },
+    );
+    await check(
+      "cross-line motions and preferred column",
+      "abc\r\nx\r\n123456",
+      async () => {
+        await keys("4", "l");
+        assert.equal(editor.selection.active.line, 1);
+        assert.equal(editor.selection.active.character, 0);
+        await keys("2", "h", "g", "j", "g", "j");
+        assert.equal(editor.selection.active.line, 2);
+        assert.equal(editor.selection.active.character, 2);
+        await keys("v", "k", "k", "d");
+        assert.equal(text(), "ab456");
+      },
+    );
+    await check("navigation keys respect selections", "abc\ndef", async () => {
+      await keys("end", "2", "right");
+      assert.equal(editor.selection.active.line, 1);
+      await keys("v", "up", "end");
+      assert.equal(selection().replaceAll("\r\n", "\n"), "c\nd");
+      await keys("escape", "home");
+      assert.equal(editor.selection.active.character, 0);
+    });
+    await check(
+      "display cells on wide characters",
+      "你好X\nabcdef",
+      async () => {
+        await keys("2", "l", "j");
+        assert.equal(editor.selection.active.character, 4);
+        await keys("k");
+        assert.equal(editor.selection.active.character, 2);
+      },
+    );
+    await check("counted open lines and undo", "  abc\n  def", async () => {
+      await keys("2", "o", "X", "escape");
+      assert.equal(text(), "  abc\n  X\n  X\n  def");
+      assert.equal(editor.selections.length, 2);
+      await keys("u");
+      assert.equal(text(), "  abc\n  def");
+      await keys("U");
+      assert.equal(text(), "  abc\n  X\n  X\n  def");
+    });
+    await check(
+      "change and undo restores the whole word",
+      "abc def",
+      async () => {
+        await keys("m", "i", "w", "c", "X", "escape", "u");
+        assert.equal(text(), "abc def");
+        assert.equal(selection(), "abc");
+        await keys("U");
+        assert.equal(text(), "X def");
       },
     );
     await check("word labels and sticky view", "one two three", async () => {

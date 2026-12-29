@@ -138,6 +138,14 @@ export class History {
         else this.recording.keys.push(encode(step.text));
       }
   }
+  private replayText(editor: v.TextEditor, text: string) {
+    const prepared = ["c", "alt+c", "o", "O"].includes(this.entry);
+    return editor.insertSnippet(
+      new v.SnippetString().appendText(text),
+      undefined,
+      { undoStopBefore: !prepared, undoStopAfter: true },
+    );
+  }
   async repeat(
     editor: v.TextEditor,
     count: number,
@@ -159,10 +167,7 @@ export class History {
         for (const step of last.steps) {
           if (editor !== v.window.activeTextEditor) return;
           if ("key" in step) await handle(step.key);
-          else
-            await editor.insertSnippet(
-              new v.SnippetString().appendText(step.text),
-            );
+          else await this.replayText(editor, step.text);
         }
         await handle("escape");
       }
@@ -201,10 +206,7 @@ export class History {
             const text = this.pending
               .splice(0, end < 0 ? this.pending.length : end)
               .join("");
-            if (text)
-              await editor.insertSnippet(
-                new v.SnippetString().appendText(text),
-              );
+            if (text) await this.replayText(editor, text);
             if (!this.pending.length) break;
           }
           await handle(this.pending.shift()!);

@@ -28,6 +28,10 @@ In Normal mode, `2w` selects the last motion. Use `v2w` to extend across both. P
 
 Search ignores case unless the pattern contains uppercase letters. Use `vn` or `vN` to add a match as a separate selection.
 
+Arrow keys follow h, j, k and l. Horizontal motion crosses line breaks. Use gj and gk to keep the preferred display column across short lines. Home and End follow gh and gl.
+
+Use 2o or 2O to type on two new lines at once. New lines inherit indentation. Within the history limits, undo groups opening a line or changing a selection with the following continuous input.
+
 ## Insert mode
 
 Use Ctrl+W and Alt+D to delete words, Ctrl+U and Ctrl+K to delete to a line boundary, Ctrl+R followed by a register to insert its contents, and Ctrl+X for completion. Tab skips an adjacent closing delimiter or indents. Suggestions and snippets retain their native controls.

@@ -69,8 +69,8 @@ export function move(
   } else if (target !== undefined) pos = target;
   else
     for (let n = 0; n < count; n++) {
-      if (key === "h") pos = Math.max(lineStart(), prev());
-      else if (key === "l") pos = Math.min(end(), next());
+      if (key === "h") pos = prev();
+      else if (key === "l") pos = next();
       else if (key === "gh") pos = lineStart();
       else if (key === "gl") pos = Math.max(lineStart(), step(text, end(), -1));
       else if (key === "gs")
@@ -146,4 +146,30 @@ function moveWord(
     }
   }
   return { anchor, head };
+}
+
+// Columns are screen cells, while VS Code positions are UTF-16 offsets.
+function cells(char: string, column: number, tabSize: number) {
+  if (char === "\t") return tabSize - (column % tabSize);
+  return /[\u1100-\u115f\u2329\u232a\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe19\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}\p{Emoji_Presentation}\ufe0f]/u.test(
+    char,
+  )
+    ? 2
+    : 1;
+}
+export function displayColumn(text: string, offset: number, tabSize: number) {
+  let column = 0;
+  for (const { segment, index } of segmenter.segment(text)) {
+    if (index >= offset) break;
+    column += cells(segment, column, tabSize);
+  }
+  return column;
+}
+export function columnOffset(text: string, target: number, tabSize: number) {
+  let column = 0;
+  for (const { segment, index } of segmenter.segment(text)) {
+    column += cells(segment, column, tabSize);
+    if (column > target) return index;
+  }
+  return text.length;
 }

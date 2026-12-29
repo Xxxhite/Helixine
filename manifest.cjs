@@ -7,6 +7,9 @@ const keys = [...base, ...shift].map((args, i) => ({
 }));
 keys.push(
   { key: "space", args: " " },
+  ...["left", "right", "up", "down", "home", "end", "pageup", "pagedown"].map(
+    (key) => ({ key, args: key }),
+  ),
   ...[
     "ctrl+w",
     "ctrl+b",
@@ -125,7 +128,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.4.1",
+  version: "0.5.0",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],

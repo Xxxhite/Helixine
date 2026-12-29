@@ -1,6 +1,7 @@
-import { checkpoint, travel, undo } from "./timeline";
+import { vertical, resetColumn } from "./vertical";
+import { beginInsert, checkpoint, travel, undo } from "./timeline";
 import * as v from "vscode";
-import { insertKey, insertRegister } from "./insert";
+import { insertBoundary, insertKey, insertRegister, openLines } from "./insert";
 import { navigate, remember } from "./navigation";
 import { search, searchKeys, lastPattern, loadSearch } from "./search";
 import { WordLabels } from "./labels";
@@ -131,11 +132,18 @@ async function clearContexts() {
     ),
   );
 }
-async function change(next: Mode, entry = "", lengths: number[] = []) {
+async function change(
+  next: Mode,
+  entry = "",
+  lengths: number[] = [],
+  before?: v.Selection[],
+) {
   const editor = v.window.activeTextEditor;
   if (mode === "insert" && next !== "insert") history.finish(editor);
-  if (next === "insert" && mode !== "insert" && editor)
+  if (next === "insert" && mode !== "insert" && editor) {
+    beginInsert(editor, before);
     history.begin(editor, entry, lengths);
+  }
   mode = next;
   prefix = count = "";
   refresh();
@@ -231,6 +239,16 @@ export async function activate(context: v.ExtensionContext) {
   await change("normal");
 }
 
+const movementKeys: Record<string, string> = {
+  left: "h",
+  right: "l",
+  up: "k",
+  down: "j",
+  home: "gh",
+  end: "gl",
+  pageup: "ctrl+b",
+  pagedown: "ctrl+f",
+};
 const delegates: Record<string, string> = {
   gd: "editor.action.revealDefinition",
   gr: "editor.action.goToReferences",
@@ -407,6 +425,7 @@ async function dispatch(
   const useClipboard =
     prefix === " " && ["y", "Y", "p", "P", "R"].includes(input);
   let key = noYank ? input.slice(-1) : useClipboard ? input : prefix + input;
+  if (!prefix && Object.hasOwn(movementKeys, key)) key = movementKeys[key];
   const pending = prefix;
   const times = Number(count) || 1;
   const numbered = !!count;
@@ -438,19 +457,28 @@ async function dispatch(
     lastMotion = [pending, input];
   if (await navigate(editor, key, times, mode === "select")) return;
   if (["gg", "ge", "G", "gd", "gi", "gy", "gr"].includes(key)) remember(editor);
-  if (key === "gj" || key === "gk") key = key[1];
-  else if (
-    (key === "j" || key === "k") &&
-    mode === "normal" &&
-    editor.selections.every((s) => s.isEmpty)
-  ) {
-    await v.commands.executeCommand("cursorMove", {
-      to: key === "j" ? "down" : "up",
-      by: "wrappedLine",
-      value: times,
-    });
+  if (["j", "k", "gj", "gk"].includes(key)) {
+    const down = key.endsWith("j");
+    const wrap = v.workspace
+      .getConfiguration("editor", doc)
+      .get("wordWrap", "off");
+    if (
+      key.length === 1 &&
+      wrap !== "off" &&
+      mode === "normal" &&
+      editor.selections.every((s) => s.isEmpty)
+    ) {
+      resetColumn(editor);
+      await v.commands.executeCommand("cursorMove", {
+        to: down ? "down" : "up",
+        by: "wrappedLine",
+        value: times,
+      });
+    } else
+      apply(vertical(editor, spans, down ? times : -times, mode === "select"));
     return;
   }
+  resetColumn(editor);
   if (key === "q") {
     if (history.replaying) return;
     try {
@@ -496,31 +524,37 @@ async function dispatch(
   }
   if (key === "v") return change(mode === "select" ? "normal" : "select");
   if (key === "o" || key === "O") {
-    await run(
-      key === "o"
-        ? "editor.action.insertLineAfter"
-        : "editor.action.insertLineBefore",
-    );
+    const positions = await openLines(editor, spans, key === "o", times);
+    if (!positions.length) return;
+    apply(positions);
     return change("insert", key);
   }
-  // Common collapsed cursor motions only need the current line.
+  // Limit horizontal motion to the lines reachable with this count.
   if (
     mode === "normal" &&
-    ["h", "l", "gh", "gl", "gs", "0", "j", "k"].includes(key) &&
+    ["h", "l", "gh", "gl", "gs", "0"].includes(key) &&
     editor.selections.every((s) => s.isEmpty)
   ) {
     apply(
       editor.selections.map(({ active }) => {
         const line = doc.lineAt(active);
-        if (key === "j" || key === "k") {
-          const target = Math.max(
-            0,
-            Math.min(
-              doc.lineCount - 1,
-              active.line + (key === "j" ? times : -times),
-            ),
+        if (key === "h" || key === "l") {
+          const left =
+            key === "h" ? Math.max(0, active.line - times) : active.line;
+          const right =
+            key === "l"
+              ? Math.min(doc.lineCount - 1, active.line + times)
+              : active.line;
+          const start = doc.lineAt(left).range.start;
+          const slice = doc.getText(
+            new v.Range(start, doc.lineAt(right).range.end),
           );
-          return point(offset(new v.Position(target, active.character)));
+          const origin = offset(start);
+          return point(
+            origin +
+              move(slice, point(offset(active) - origin), key, times, false)
+                .head,
+          );
         }
         const moved = move(
           line.text,
@@ -606,26 +640,44 @@ async function dispatch(
   if (key === "alt+;")
     return apply(spans.map((s) => ({ head: s.anchor, anchor: s.head })));
   if (["i", "a", "I", "A"].includes(key)) {
-    apply(
-      ranges.map(({ start, end }) => {
-        const line = doc.lineAt(at(start));
-        if (key === "I")
-          return point(
-            offset(
-              line.range.start.with(
-                undefined,
-                line.firstNonWhitespaceCharacterIndex,
-              ),
-            ),
-          );
-        if (key === "A") return point(offset(line.range.end));
-        return point(key === "a" ? end : start);
-      }),
-    );
+    const targets = ranges.map(({ start, end }, i) => {
+      const line = doc.lineAt(at(cursor(text, spans[i])));
+      if (key === "I")
+        return point(
+          offset(line.range.start) + line.firstNonWhitespaceCharacterIndex,
+        );
+      if (key === "A") return point(offset(line.range.end));
+      return point(key === "a" ? end : start);
+    });
+    const before = targets.map(({ head }, i) => {
+      if (key === "a")
+        return new v.Selection(at(ranges[i].start), at(step(text, head, 1)));
+      if (key === "i") return new v.Selection(at(ranges[i].end), at(head));
+      return new v.Selection(at(head), at(head));
+    });
+    if (
+      key === "a" &&
+      text.endsWith("\n") &&
+      targets.some((s) => s.head === text.length)
+    ) {
+      const eol = doc.eol === v.EndOfLine.CRLF ? "\r\n" : "\n";
+      if (
+        !(await editor.edit((b) => b.insert(at(text.length), eol), {
+          undoStopBefore: true,
+          undoStopAfter: false,
+        }))
+      )
+        return;
+    } else if (!history.replaying) {
+      await insertBoundary(editor);
+      if (!current()) return;
+    }
+    apply(targets);
     return change(
       "insert",
       key,
       ranges.map((r) => r.end - r.start),
+      before,
     );
   }
   if (searchKeys.has(key)) {
@@ -717,10 +769,16 @@ async function dispatch(
         return { start, end, value: value.replace(/\r?\n/g, eol) };
       }),
     );
-    const ok = await editor.edit((builder) => {
-      for (const edit of sorted)
-        builder.replace(new v.Range(at(edit.start), at(edit.end)), edit.value);
-    });
+    const ok = await editor.edit(
+      (builder) => {
+        for (const edit of sorted)
+          builder.replace(
+            new v.Range(at(edit.start), at(edit.end)),
+            edit.value,
+          );
+      },
+      { undoStopBefore: true, undoStopAfter: key !== "c" },
+    );
     if (ok) {
       apply(result);
       await change(key === "c" ? "insert" : "normal", noYank ? "alt+c" : key);
@@ -733,8 +791,6 @@ async function dispatch(
     !find &&
     ![
       "h",
-      "j",
-      "k",
       "l",
       "w",
       "b",
@@ -757,28 +813,14 @@ async function dispatch(
   apply(
     spans.map((s) => {
       const pos = cursor(text, s);
-      const location = at(pos);
       let target: number | undefined;
-      if (
-        key === "j" ||
-        key === "k" ||
-        key === "gg" ||
-        key === "G" ||
-        key === "ge"
-      ) {
-        const vertical = key === "j" || key === "k";
-        const line = vertical
-          ? location.line + (key === "j" ? times : -times)
-          : numbered
-            ? times - 1
-            : key === "gg"
-              ? 0
-              : doc.lineCount - 1 - Number(text.endsWith("\n"));
+      if (key === "gg" || key === "G" || key === "ge") {
+        const last = doc.lineCount - 1 - Number(text.endsWith("\n"));
+        const line =
+          key === "ge" ? last : numbered ? times - 1 : key === "gg" ? 0 : last;
         target = offset(
-          new v.Position(
-            Math.max(0, Math.min(doc.lineCount - 1, line)),
-            vertical ? location.character : 0,
-          ),
+          doc.lineAt(Math.max(0, Math.min(doc.lineCount - 1, line))).range
+            .start,
         );
       }
       if (find) {

@@ -1,19 +1,51 @@
 import * as v from "vscode";
 
-type Entry = { text: string; at: number; selections: readonly v.Selection[] };
+type Entry = {
+  text: string;
+  at: number;
+  selections: readonly v.Selection[];
+  intermediate?: string;
+  boundaries?: number;
+  before?: readonly v.Selection[];
+};
 type Timeline = {
   entries: Entry[];
   index: number;
   version: number;
   size: number;
+  pending?: Pick<Entry, "before" | "intermediate">;
 };
 const timelines = new WeakMap<v.TextDocument, Timeline>();
+
+// A change or open-line command can produce two native undo stops: the
+// preparatory edit and typing. Only join them when the exact state matches.
+export function beginInsert(
+  editor: v.TextEditor,
+  before?: readonly v.Selection[],
+) {
+  const doc = editor.document;
+  const timeline = timelines.get(doc);
+  if (!timeline) return;
+  const intermediate =
+    timeline.version === doc.version ? undefined : doc.getText();
+  timeline.pending = { before, intermediate };
+}
+
+// An empty edit separates Insert sessions. VS Code can keep that boundary
+// as an undo step of its own when no subsequent typing joined it.
+export function markBoundary(editor: v.TextEditor) {
+  const timeline = timelines.get(editor.document);
+  if (!timeline) return;
+  const entry = timeline.entries[timeline.index];
+  entry.boundaries = (entry.boundaries ?? 0) + 1;
+}
 
 // Record completed edits, not every keystroke. Keep native undo available on large files.
 export function checkpoint(editor: v.TextEditor) {
   const doc = editor.document;
   let timeline = timelines.get(doc);
   if (timeline?.version === doc.version && editor.selections.length <= 512) {
+    timeline.pending = undefined;
     timeline.entries[timeline.index].selections = editor.selections;
     return timeline;
   }
@@ -31,15 +63,26 @@ export function checkpoint(editor: v.TextEditor) {
   }
   timeline.version = doc.version;
   const text = doc.getText();
+  const pending = timeline.pending;
+  timeline.pending = undefined;
   if (timeline.entries[timeline.index]?.text === text) return timeline;
+  const intermediate =
+    pending?.intermediate === text ? undefined : pending?.intermediate;
   timeline.entries.push({
     text,
+    intermediate,
+    before: pending?.before,
     at: Date.now(),
     selections: editor.selections,
   });
-  timeline.size += text.length;
-  while (timeline.entries.length > 64 || timeline.size > 1_000_000)
-    timeline.size -= timeline.entries.shift()!.text.length;
+  timeline.size += text.length + (intermediate?.length ?? 0);
+  while (
+    timeline.entries.length > 1 &&
+    (timeline.entries.length > 64 || timeline.size > 1_000_000)
+  ) {
+    const oldest = timeline.entries.shift()!;
+    timeline.size -= oldest.text.length + (oldest.intermediate?.length ?? 0);
+  }
   timeline.index = timeline.entries.length - 1;
   return timeline;
 }
@@ -52,12 +95,28 @@ export async function undo(
   const doc = editor.document;
   for (let i = 0; i < count && editor === v.window.activeTextEditor; i++) {
     const version = doc.version;
-    await v.commands.executeCommand(forward ? "redo" : "undo");
-    if (doc.version === version) break;
     const timeline = timelines.get(doc);
+    const command = forward ? "redo" : "undo";
+    const state = timeline?.entries[timeline.index];
+    let remaining = state?.boundaries ?? 0;
+    do {
+      await v.commands.executeCommand(command);
+      if (editor !== v.window.activeTextEditor) return;
+    } while (doc.version === version && remaining-- > 0);
+    if (doc.version === version) break;
     if (!timeline) continue;
-    const text = doc.getText();
     const delta = forward ? 1 : -1;
+    const entry = timeline.entries[timeline.index];
+    const intermediate = forward
+      ? timeline.entries[timeline.index + 1]?.intermediate
+      : entry.intermediate;
+    if (
+      intermediate !== undefined &&
+      doc.getText() === intermediate &&
+      editor === v.window.activeTextEditor
+    )
+      await v.commands.executeCommand(forward ? "redo" : "undo");
+    const text = doc.getText();
     for (
       let j = timeline.index + delta;
       j >= 0 && j < timeline.entries.length;
@@ -66,7 +125,8 @@ export async function undo(
       if (timeline.entries[j].text !== text) continue;
       timeline.index = j;
       timeline.version = doc.version;
-      editor.selections = timeline.entries[j].selections;
+      editor.selections =
+        (!forward && entry.before) || timeline.entries[j].selections;
       break;
     }
   }
