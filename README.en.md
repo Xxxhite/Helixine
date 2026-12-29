@@ -60,7 +60,11 @@ In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter sele
 ## Settings
 
 - **helixine.smartLineNumbers** switches to absolute numbers in Insert.
-- **helixine.prefixHints** shows available keys in the status bar.
+- **helixine.statusBar.alignment** and **helixine.statusBar.priority** position the mode label. Higher priorities appear farther left on the same side.
+- **helixine.keySequence.enabled**, **alignment** and **priority** control the separate pending keys indicator on the right.
+- **helixine.hints.enabled** controls prefix hints. Existing **helixine.prefixHints** settings still apply until you set the new option.
+- **helixine.hints.delay** defaults to 300 ms. Pause after g, m, Space or Ctrl+W to see commands. Press Esc to cancel.
+- **helixine.hints.position** accepts `bottomRight` (default), `cursor`, `statusBar` and `off`. Editor hints use space after visible lines, so placement varies with window width and wrapping. Splits and limited space trigger a status bar summary. Hover for the full list.
 - **helixine.configPath** optionally loads common Normal, Select and Insert mappings, cursor shapes, line numbers and search options from a local TOML file. Run **Helixine: Reload Config** after editing it.
 - **helixine.ime.weasel.enabled** enables Windows Weasel input switching. It requires left Shift to toggle English input and is off by default.
 

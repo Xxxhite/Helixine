@@ -1,6 +1,6 @@
 # Helixine
 
-VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.1。试用前先在当前配置中禁用其他模态编辑插件。
+VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.1.0。试用前先在当前配置中禁用其他模态编辑插件。
 
 **从 0.1.2 升级请注意**　普通或选择模式下，`Alt+d` 现在会删除选区并保留原寄存器。要添加下一个匹配项，用 VS Code 的 `Ctrl+d` 会触发本插件的半页移动，请改用 `s` 在选区内批量选择，或给 VS Code 的 `editor.action.addSelectionToNextFindMatch` 单独绑键。
 
@@ -30,6 +30,23 @@ VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.1。试用前�
 | :w，:wa，:q，:wq | 保存、全部保存、关闭、保存并关闭 |
 
 例如选中整个文件后按 s，输入 String 并回车，按 c 后输入新的类型名，Esc 退出。整行复制使用 x y，删除使用 x d。默认复制到内部寄存器，系统剪贴板使用 Space y、Space p 或下方的 + 寄存器。
+
+## 模式、按键与操作提示
+
+模式名默认留在左侧，待完成的按键、计数和寄存器显示在右侧。按下 `g`、`m`、空格或 Ctrl+w 后停留 300 毫秒，会显示常用后续按键。连续输入 `gg` 不会弹出提示。提示展开后按 `mi` 的第二个键会立即切换到内部对象列表，Esc 取消。
+
+| 设置 | 默认值 | 说明 |
+|---|---|---|
+| `helixine.statusBar.alignment` | `left` | 模式名称所在侧，可选 `left` 或 `right` |
+| `helixine.statusBar.priority` | `100000` | 在同一侧，优先级越高越靠左 |
+| `helixine.keySequence.enabled` | `true` | 显示待完成的按键序列 |
+| `helixine.keySequence.alignment` | `right` | 按键序列所在侧 |
+| `helixine.keySequence.priority` | `10000` | 按键序列排序优先级 |
+| `helixine.hints.enabled` | `true` | 显示后续操作提示，未设置时沿用旧版 `helixine.prefixHints` |
+| `helixine.hints.position` | `bottomRight` | 编辑区右下方、光标附近 `cursor`、独立状态栏 `statusBar` 或关闭 `off` |
+| `helixine.hints.delay` | `300` | 延迟 0 到 5000 毫秒 |
+
+编辑区提示借用可见行末的空白，位置随文本、折行和窗口宽度变化。分屏、可见行太少或行太长时改用状态栏摘要。将鼠标停在摘要上可查看完整提示。窄窗口建议使用 `statusBar`。
 
 ## 三种模式
 
@@ -151,7 +168,7 @@ VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.1。试用前�
 
 ## 可选键位配置
 
-状态栏组合键提示可通过 `helixine.prefixHints` 关闭。要读取 TOML，请将用户设置 `helixine.configPath` 指向一个本地文件的绝对路径，修改文件后执行命令 `Helixine: Reload Config`。留空时不加载 TOML。支持已接管按键的单键映射和部分命令数组，例如
+要读取 TOML，请将用户设置 `helixine.configPath` 指向一个本地文件的绝对路径，修改文件后执行命令 `Helixine: Reload Config`。留空时不加载 TOML。支持已接管按键的单键映射和部分命令数组，例如
 
 ```toml
 [keys.normal]

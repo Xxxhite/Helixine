@@ -144,7 +144,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "Xxxhite",
-  version: "1.0.1",
+  version: "1.1.0",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -172,6 +172,48 @@ const manifest = {
           description:
             "Absolute path to a Helix TOML file. Supports common keys.normal, keys.select and keys.insert mappings.",
         },
+        "helixine.statusBar.alignment": {
+          type: "string",
+          enum: ["left", "right"],
+          default: "left",
+          description: "Side of the status bar for the mode label.",
+        },
+        "helixine.keySequence.enabled": {
+          type: "boolean",
+          default: true,
+          description:
+            "Show pending keys, counts and registers separately from the mode.",
+        },
+        "helixine.keySequence.alignment": {
+          type: "string",
+          enum: ["left", "right"],
+          default: "right",
+          description: "Side of the status bar for pending keys.",
+        },
+        "helixine.keySequence.priority": {
+          type: "integer",
+          default: 10000,
+          description: "Higher values move the pending keys farther left.",
+        },
+        "helixine.hints.enabled": {
+          type: "boolean",
+          default: true,
+          description: "Show available commands after a prefix key.",
+        },
+        "helixine.hints.position": {
+          type: "string",
+          enum: ["bottomRight", "cursor", "statusBar", "off"],
+          default: "bottomRight",
+          description:
+            "Where to show prefix hints. Editor hints fall back to the status bar when space is limited.",
+        },
+        "helixine.hints.delay": {
+          type: "integer",
+          default: 300,
+          minimum: 0,
+          maximum: 5000,
+          description: "Milliseconds to wait before showing prefix hints.",
+        },
         "helixine.statusBar.priority": {
           type: "integer",
           default: 100000,
@@ -194,7 +236,7 @@ const manifest = {
         "helixine.prefixHints": {
           type: "boolean",
           default: true,
-          description: "Show key hints in the status bar.",
+          deprecationMessage: "Use helixine.hints.enabled instead.",
         },
         "helixine.ime.weasel.enabled": {
           type: "boolean",
