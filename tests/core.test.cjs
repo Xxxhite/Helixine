@@ -70,6 +70,15 @@ test("rotate and merge overlapping or adjacent selections", () => {
   ]);
 });
 test("numeric edits preserve precision and leading zeros", () => {
+  assert.equal(transform("9_999", "ctrl+a", 1), "10_000");
+  assert.equal(transform("0x0A", "ctrl+x", 12), "0x00");
+  assert.equal(transform("0o10", "ctrl+x", 1), "0o07");
+  assert.equal(
+    transform("2024-03-01 00:00:22", "ctrl+x", 1),
+    "2024-02-29 23:59:22",
+  );
+  assert.equal(transform("2024-02-30", "ctrl+a", 1), "2024-02-30");
+  assert.equal(transform("11:59 PM", "ctrl+a", 1), "12:00 AM");
   assert.equal(transform("009", "ctrl+a", 2), "011");
   assert.equal(transform("9007199254740993", "ctrl+x", 1), "9007199254740992");
 });

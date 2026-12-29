@@ -1,3 +1,4 @@
+import { increment } from "./increment";
 import { Span, bounds, step } from "./core";
 
 export type Range = { start: number; end: number };
@@ -207,16 +208,7 @@ export function transform(text: string, key: string, amount: number) {
   if (key === "\x60") return text.toLowerCase();
   if (key === "alt+\x60") return text.toUpperCase();
   if (key === "J") return text.replace(/[ \t]*\r?\n[ \t]*/g, " ");
-  return text.replace(/-?\d+/, (literal) => {
-    const result =
-      BigInt(literal) + BigInt(key === "ctrl+a" ? amount : -amount);
-    const abs = result < 0n ? -result : result;
-    const digits = literal.replace(/^-/, "");
-    return (
-      (result < 0n ? "-" : "") +
-      String(abs).padStart(digits.startsWith("0") ? digits.length : 0, "0")
-    );
-  });
+  return increment(text, key === "ctrl+a" ? amount : -amount);
 }
 
 export function trim(text: string, range: Range) {

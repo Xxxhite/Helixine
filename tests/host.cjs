@@ -106,9 +106,23 @@ exports.run = async () => {
       assert.equal(text(), "X你好你好你好你好");
     });
     await check("numbers", "v009", async () => {
-      await keys("2", "ctrl+a");
+      await keys("ctrl+a");
+      assert.equal(text(), "v009");
+      await keys("l", "v", "2", "l", "escape", "2", "ctrl+a");
       assert.equal(text(), "v011");
     });
+    await check(
+      "increment selections",
+      "0xFF\n0b011\n1_999\n2024-02-29\n23:59:09\nv009",
+      async () => {
+        await keys("%", "alt+s", "ctrl+a");
+        assert.equal(text(), "0x100\n0b100\n2_000\n2024-03-01\n00:00:09\nv009");
+        await keys("ctrl+x");
+        assert.equal(text(), "0x0ff\n0b011\n1_999\n2024-02-29\n23:59:09\nv009");
+        await keys("u");
+        assert.equal(text(), "0x100\n0b100\n2_000\n2024-03-01\n00:00:09\nv009");
+      },
+    );
     await check("TOML", "abc", async () => {
       place(2);
       await keys("H");

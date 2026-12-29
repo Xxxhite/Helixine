@@ -8,6 +8,8 @@ The status bar shows **NOR** (Normal), **INS** (Insert), or **SEL** (Select). Pr
 
 ## Everyday editing
 
+Ctrl+A and Ctrl+X adjust each selection by the count. Select the entire integer (decimal, `0b`, `0o`, or `0x`), date, or time. A cursor alone targets one character. Dates change by days and times or combined date and time values change by minutes. For example, `2024-02-29 23:59:10` becomes `2024-03-01 00:00:10`.
+
 | Keys | Action |
 | --- | --- |
 | h j k l / w b e | Move by character, visual line or word |

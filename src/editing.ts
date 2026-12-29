@@ -140,7 +140,7 @@ export async function advanced(
       })),
     );
   } else if (["~", "\x60", "alt+\x60", "J", "ctrl+a", "ctrl+x"].includes(key)) {
-    const edits = ranges.map((original, i) => {
+    const edits = ranges.map((original) => {
       let r = original;
       if (key === "J" && !read(r).includes("\n")) {
         const line = at(r.start).line;
@@ -149,18 +149,6 @@ export async function advanced(
           start: offset(doc.lineAt(line).range.start),
           end: offset(doc.lineAt(last).range.end),
         };
-      }
-      if (key.startsWith("ctrl+") && spans[i].head === spans[i].anchor) {
-        const line = doc.lineAt(at(r.start));
-        const base = offset(line.range.start);
-        const number = Array.from(line.text.matchAll(/-?\d+/g)).find(
-          (m) => base + m.index + m[0].length > r.start,
-        );
-        if (number)
-          r = {
-            start: base + number.index,
-            end: base + number.index + number[0].length,
-          };
       }
       return { ...r, value: transform(read(r), key, count) };
     });
