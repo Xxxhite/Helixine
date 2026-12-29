@@ -144,6 +144,8 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "Xxxhite",
+  license: "MIT",
+  repository: { type: "git", url: "https://github.com/Xxxhite/Helixine.git" },
   version: "1.2.2",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
@@ -158,7 +160,7 @@ const manifest = {
     "vscode:prepublish": "npm run build",
     prepackage: `node -e "require('node:fs').mkdirSync('dist', { recursive: true })"`,
     package:
-      "vsce package --out dist --readme-path README.en.md --no-dependencies --allow-missing-repository --skip-license",
+      "vsce package --out dist --readme-path README.en.md --no-dependencies",
   },
   devDependencies,
   contributes: {
