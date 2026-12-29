@@ -1,4 +1,4 @@
-import { changedFiles, pickFile } from "./files";
+import { changedFiles, pickFile, selectedFiles, pickBuffer } from "./files";
 import * as v from "vscode";
 const run = (command: string, ...args: unknown[]) =>
   v.commands.executeCommand(command, ...args);
@@ -9,7 +9,6 @@ const commands: Record<string, string> = {
   ga: "workbench.action.openPreviousRecentlyUsedEditorInGroup",
   "g.": "workbench.action.navigateToLastEditLocation",
   gm: "workbench.action.navigateToLastEditLocation",
-  gf: "editor.action.openLink",
   "ctrl+b": "cursorPageUp",
   "ctrl+f": "cursorPageDown",
   "ctrl+c": "editor.action.commentLine",
@@ -20,7 +19,6 @@ const commands: Record<string, string> = {
   " S": "workbench.action.showAllSymbols",
   " D": "workbench.actions.view.problems",
   " f": "workbench.action.quickOpen",
-  " b": "workbench.action.showAllEditors",
   " s": "workbench.action.gotoSymbol",
   " /": "workbench.action.findInFiles",
   " ?": "workbench.action.showCommands",
@@ -47,29 +45,65 @@ const windowActions: Record<string, string> = {
 };
 
 type Jump = { uri: v.Uri; selections: v.Selection[] };
-const jumps: Jump[] = [];
-let index = 0;
+type History = { jumps: Jump[]; index: number };
+const histories = new WeakMap<v.TabGroup, History>();
+function history() {
+  const group = v.window.tabGroups.activeTabGroup;
+  let state = histories.get(group);
+  if (!state) {
+    state = { jumps: [], index: 0 };
+    histories.set(group, state);
+  }
+  return state;
+}
 function capture(editor: v.TextEditor): Jump {
   return { uri: editor.document.uri, selections: [...editor.selections] };
 }
+function same(a: Jump, b: Jump) {
+  return (
+    a.uri.toString() === b.uri.toString() &&
+    a.selections.length === b.selections.length &&
+    a.selections.every(
+      (s, i) =>
+        s.anchor.isEqual(b.selections[i].anchor) &&
+        s.active.isEqual(b.selections[i].active),
+    )
+  );
+}
 export function remember(editor: v.TextEditor) {
-  jumps.splice(index);
-  jumps.push(capture(editor));
+  const state = history();
+  const jumps = state.jumps;
+  const here = capture(editor);
+  jumps.splice(state.index);
+  if (!jumps.length || !same(jumps[jumps.length - 1], here)) jumps.push(here);
   if (jumps.length > 100) jumps.shift();
-  index = jumps.length;
+  state.index = jumps.length;
 }
 async function jump(editor: v.TextEditor, key: string, count: number) {
+  const state = history();
+  const { jumps, index } = state;
   const backward = key === "ctrl+o";
   if (key === "ctrl+s") {
     remember(editor);
     return;
   }
-  let target = index + (backward ? -count : count);
+  const here = capture(editor);
+  const atLast =
+    index === jumps.length && index > 0 && same(jumps[index - 1], here);
+  let target = index + (backward ? -count - Number(atLast) : count);
   if (key === " j") {
     const items = jumps
       .map((j, i) => ({
         label: v.workspace.asRelativePath(j.uri),
-        description: "Line " + (j.selections[0].active.line + 1),
+        description:
+          "Line " +
+          (j.selections[0].active.line + 1) +
+          ", column " +
+          (j.selections[0].active.character + 1),
+        detail: v.workspace.textDocuments
+          .find((doc) => doc.uri.toString() === j.uri.toString())
+          ?.getText(j.selections[0])
+          .slice(0, 100),
         i,
       }))
       .reverse();
@@ -80,25 +114,34 @@ async function jump(editor: v.TextEditor, key: string, count: number) {
     target = selected.i;
   }
   if (target < 0 || target >= jumps.length) {
-    await run(
-      backward
-        ? "workbench.action.navigateBack"
-        : "workbench.action.navigateForward",
+    v.window.setStatusBarMessage(
+      backward ? "No earlier jump" : "No later jump",
+      1500,
     );
     return;
   }
-  if (index === jumps.length) jumps.push(capture(editor));
+  if (editor !== v.window.activeTextEditor) return;
   const entry = jumps[target];
   const dest =
     editor.document.uri.toString() === entry.uri.toString()
       ? editor
-      : await v.window.showTextDocument(entry.uri);
-  dest.selections = entry.selections;
+      : await v.window.showTextDocument(entry.uri, {
+          viewColumn: editor.viewColumn,
+          preview: false,
+        });
+  if (index === jumps.length && !atLast) jumps.push(here);
+  dest.selections = entry.selections.map(
+    (s) =>
+      new v.Selection(
+        dest.document.validatePosition(s.anchor),
+        dest.document.validatePosition(s.active),
+      ),
+  );
   dest.revealRange(
     dest.selection,
     v.TextEditorRevealType.InCenterIfOutsideViewport,
   );
-  index = target;
+  state.index = target;
 }
 
 export async function navigate(
@@ -132,16 +175,62 @@ export async function navigate(
       v.TextEditorRevealType.InCenterIfOutsideViewport,
     );
   }
-  if (key === " F") await pickFile(doc);
+  if (key === "gf" || key === "ctrl+wf" || key === "ctrl+wF") {
+    const targets = await selectedFiles(editor);
+    if (editor !== v.window.activeTextEditor) return true;
+    if (!targets.length) {
+      if (key === "gf" && editor.selection.isEmpty)
+        await run("editor.action.openLink");
+      else v.window.setStatusBarMessage("Select an existing file path", 1800);
+      return true;
+    }
+    remember(editor);
+    for (const { document, position } of targets) {
+      if (key !== "gf")
+        await run(
+          key === "ctrl+wF"
+            ? "workbench.action.newGroupRight"
+            : "workbench.action.newGroupBelow",
+        );
+      const dest = await v.window.showTextDocument(document, {
+        viewColumn: v.window.tabGroups.activeTabGroup.viewColumn,
+        preview: false,
+      });
+      if (position) {
+        dest.selection = new v.Selection(position, position);
+        dest.revealRange(dest.selection);
+      }
+    }
+  } else if (key === " b") {
+    const tab = await pickBuffer();
+    if (tab && editor === v.window.activeTextEditor) {
+      remember(editor);
+      await v.window.showTextDocument(tab.uri, {
+        viewColumn: tab.column,
+        preview: false,
+      });
+    }
+  } else if (key === " F") await pickFile(doc);
   else if (key === " g") await changedFiles();
   else if (["ctrl+s", "ctrl+o", "ctrl+i", " j"].includes(key))
     await jump(editor, key, count);
   else if (key.startsWith("ctrl+w")) {
-    const action = key.slice(6).replace("ctrl+", "");
+    const arrows: Record<string, string> = {
+      left: "h",
+      right: "l",
+      up: "k",
+      down: "j",
+    };
+    const suffix = key.slice(6).replace("ctrl+", "");
+    const action = arrows[suffix] ?? suffix;
     if (action === "q" && v.window.tabGroups.all.length > 1) {
       await v.window.tabGroups.close(v.window.tabGroups.activeTabGroup);
     } else if (action === "nv" || action === "ns") {
-      await run("workbench.action." + windowActions[action[1]]);
+      await run(
+        action === "nv"
+          ? "workbench.action.newGroupRight"
+          : "workbench.action.newGroupBelow",
+      );
       await run("workbench.action.files.newUntitledFile");
     } else if (windowActions[action])
       await run("workbench.action." + windowActions[action]);
@@ -230,7 +319,7 @@ export async function navigate(
     }
     goto(new v.Position(Math.max(0, Math.min(doc.lineCount - 1, line)), 0));
   } else if (commands[key]) {
-    if (["gD", "gf", "ga", "gm", "g."].includes(key)) remember(editor);
+    if (["gD", "ga", "gm", "g."].includes(key)) remember(editor);
     await run(commands[key]);
   } else return false;
   return true;

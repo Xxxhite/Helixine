@@ -22,6 +22,11 @@ The status bar shows **NOR** (Normal), **INS** (Insert), or **SEL** (Select). Pr
 | s / S / K | Select, split or filter by regular expression |
 | Q / q / . | Record a macro, replay it or repeat the last insertion |
 | Ctrl+W then v or s | Split right or down |
+| Ctrl+W then nv or ns | Open a blank document in a new group to the right or below |
+| Ctrl+W then an arrow key | Focus the adjacent group |
+| gf / Ctrl+W then f or F | Open paths here, below or to the right. Select paths containing spaces in full. Multiple selections and `:line:column` are supported. |
+| Space b | Filter open text tabs by path or group. A dot marks unsaved changes. |
+| Space j / Ctrl+O / Ctrl+I | Pick a jump or move backward and forward within the current group, restoring all selections |
 | :help | Browse commands |
 
 In Normal mode, `2w` selects the last motion. Use `v2w` to extend across both. Paste, replace and surround keep the result selected, including any added delimiters.

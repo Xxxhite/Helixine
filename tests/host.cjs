@@ -440,7 +440,30 @@ exports.run = async () => {
       await colon("read " + fixture);
       assert.equal(text(), "hello!?temp");
     });
-    await check("split and focus", "abc", async () => {
+    const target = path.join(path.dirname(file), "nav target.txt");
+    fs.writeFileSync(target, "zero\nabcdef");
+    await check("file target and jump", target + ":2:3", async () => {
+      await keys("%", "ctrl+s", "ctrl+s", "g", "f");
+      assert.equal(
+        v.window.activeTextEditor.document.fileName,
+        v.Uri.file(target).fsPath,
+      );
+      assert.equal(v.window.activeTextEditor.selection.active.line, 1);
+      assert.equal(v.window.activeTextEditor.selection.active.character, 2);
+      await keys("ctrl+o");
+      assert.equal(v.window.activeTextEditor.document, editor.document);
+      editor = v.window.activeTextEditor;
+      assert.equal(selection(), target + ":2:3");
+      await keys("ctrl+i");
+      assert.equal(
+        v.window.activeTextEditor.document.fileName,
+        v.Uri.file(target).fsPath,
+      );
+      await colon("q");
+      await wait(150);
+      editor = v.window.activeTextEditor;
+    });
+    await check("split and focus", fixture, async () => {
       async function waitForGroup(count, column) {
         const ready = () =>
           v.window.tabGroups.all.length === count &&
@@ -452,10 +475,29 @@ exports.run = async () => {
       const before = v.window.tabGroups.all.length;
       await keys("ctrl+w", "v");
       await waitForGroup(before + 1, 2);
-      await keys("ctrl+w", "h");
+      await keys("ctrl+w", "left");
       await waitForGroup(before + 1, 1);
       await keys("ctrl+w", "o");
       await waitForGroup(before, 1);
+      for (const split of ["v", "s"]) {
+        await keys("ctrl+w", "n", split);
+        await waitForGroup(before + 1, 2);
+        assert.ok(v.window.activeTextEditor.document.isUntitled);
+        assert.equal(v.window.activeTextEditor.document.getText(), "");
+        assert.equal(v.window.tabGroups.activeTabGroup.tabs.length, 1);
+        await keys("ctrl+w", "q");
+        await waitForGroup(before, 1);
+      }
+      for (const split of ["F", "f"]) {
+        await keys("%", "ctrl+w", split);
+        await waitForGroup(before + 1, 2);
+        assert.equal(
+          v.window.activeTextEditor.document.fileName,
+          v.Uri.file(fixture).fsPath,
+        );
+        await keys("ctrl+w", "q");
+        await waitForGroup(before, 1);
+      }
       editor = v.window.activeTextEditor;
     });
     delete result.current;

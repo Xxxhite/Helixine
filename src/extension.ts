@@ -56,7 +56,8 @@ const hints: Record<string, string> = {
   Z: "View · Esc to exit",
   "[": "Previous · d diagnostic · g change · p paragraph · Space blank line",
   "]": "Next · d diagnostic · g change · p paragraph · Space blank line",
-  "ctrl+w": "Window · v/s split · h/j/k/l focus · w next · q close · o only",
+  "ctrl+w":
+    "Window · v/s split · f/F open paths · h/j/k/l focus · w next · q close · o only",
   "ctrl+wn": "New split · v vertical · s horizontal",
   "ctrl+r": "Insert register",
 };
