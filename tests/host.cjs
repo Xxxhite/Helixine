@@ -199,7 +199,16 @@ exports.run = async () => {
       await wait(120);
       assert.equal(v.window.activeTextEditor.document, editor.document);
       editor = v.window.activeTextEditor;
-      const { pipe } = require("../out/shell");
+      const extension = v.extensions.getExtension("xxxhite.helixine");
+      const shell = path.join(extension.extensionPath, "out", "shell.js");
+      // Windows can load the same module twice under different drive letter casing.
+      const loaded = Object.keys(require.cache).find((file) =>
+        process.platform === "win32"
+          ? file.toLowerCase() === shell.toLowerCase()
+          : file === shell,
+      );
+      assert.ok(loaded, "Expected the active extension's shell module");
+      const { pipe } = require(loaded);
       const range = [{ start: 0, end: 5 }];
       const command =
         process.platform === "win32" ? "findstr hello" : "grep hello";
@@ -463,6 +472,36 @@ exports.run = async () => {
       await wait(150);
       editor = v.window.activeTextEditor;
     });
+    await check("colon location and return", "source", async () => {
+      place(2);
+      await colon('o "' + target + ':2:3"');
+      const dest = v.window.activeTextEditor;
+      assert.equal(dest.document.fileName, v.Uri.file(target).fsPath);
+      assert.equal(dest.selection.active.line, 1);
+      assert.equal(dest.selection.active.character, 2);
+      await keys("ctrl+o");
+      assert.equal(v.window.activeTextEditor.document, editor.document);
+      assert.equal(v.window.activeTextEditor.selection.active.character, 2);
+      await keys("ctrl+i");
+      await colon("q");
+      await wait(150);
+    });
+    await check("named draft writes only on save", "source", async () => {
+      const draft = path.join(path.dirname(file), "new draft.txt");
+      await colon("e " + draft);
+      const doc = v.window.activeTextEditor.document;
+      assert.ok(doc.isUntitled);
+      assert.equal(doc.uri.fsPath, v.Uri.file(draft).fsPath);
+      assert.ok(!fs.existsSync(draft));
+      await v.window.activeTextEditor.edit((b) =>
+        b.insert(new v.Position(0, 0), "draft text"),
+      );
+      await colon("w");
+      assert.equal(fs.readFileSync(draft, "utf8"), "draft text");
+      await wait(150);
+      await run("workbench.action.revertAndCloseActiveEditor");
+      await wait(150);
+    });
     await check("split and focus", fixture, async () => {
       async function waitForGroup(count, column) {
         const ready = () =>
@@ -485,6 +524,21 @@ exports.run = async () => {
         assert.ok(v.window.activeTextEditor.document.isUntitled);
         assert.equal(v.window.activeTextEditor.document.getText(), "");
         assert.equal(v.window.tabGroups.activeTabGroup.tabs.length, 1);
+        await keys("ctrl+w", "q");
+        await waitForGroup(before, 1);
+      }
+      for (const cmd of ["vs", "sp", "hnew", "vnew"]) {
+        const blank = cmd.endsWith("new");
+        await colon(blank ? cmd : cmd + ' "' + target + ':2:3"');
+        await waitForGroup(before + 1, 2);
+        const dest = v.window.activeTextEditor;
+        assert.equal(v.window.tabGroups.activeTabGroup.tabs.length, 1);
+        if (blank) assert.equal(dest.document.getText(), "");
+        else {
+          assert.equal(dest.document.fileName, v.Uri.file(target).fsPath);
+          assert.equal(dest.selection.active.line, 1);
+          assert.equal(dest.selection.active.character, 2);
+        }
         await keys("ctrl+w", "q");
         await waitForGroup(before, 1);
       }

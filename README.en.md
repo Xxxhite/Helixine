@@ -43,6 +43,8 @@ Use Ctrl+W and Alt+D to delete words, Ctrl+U and Ctrl+K to delete to a line boun
 
 ## Commands and history
 
+Open a file with `:o "src/my file.ts:12:3"` and return with Ctrl+O. Use `:vs` for a right split or `:hs` / `:sp` for a lower split. Each accepts one path with optional one-based line and column numbers. A missing file opens as a named draft until you save with `:w`. Without a path, split commands show the current file. Use `:vnew` or `:hnew` for a blank split.
+
 Use `:cd` and Space F to browse a directory. `:w path` creates a UTF-8 copy without overwriting files. `:reg` shows macros and text registers. In a search prompt, press Ctrl+R followed by a register name. Search and command history are stored per workspace. Shell and echo commands stay in memory only.
 
 Alt+U (unshifted) and Alt+Shift+U visit earlier and later edits. Try `:earlier 2` or `:later 5m`. History is limited to 64 snapshots per document and approximately one million UTF-16 units in total per document. Large documents use native undo and redo for step counts.

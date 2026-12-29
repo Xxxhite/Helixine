@@ -1,9 +1,13 @@
+import { remember } from "./navigation";
 import { travel } from "./timeline";
 import { runShell } from "./shell";
 import * as v from "vscode";
 import { homedir } from "node:os";
 import {
   changeDirectory,
+  newGroup,
+  resolveTarget,
+  showTarget,
   fileUri,
   paths,
   workingDirectory,
@@ -33,8 +37,8 @@ const definitions = [
   ["buffer-previous bp bprev", "Previous buffer"],
   ["new n", "New file"],
   ["open o edit e", "Open a file or quick open", "path"],
-  ["vsplit vs", "Split right"],
-  ["hsplit hs sp", "Split below"],
+  ["vsplit vs", "Split right", "optional path"],
+  ["hsplit hs sp", "Split below", "optional path"],
   ["vsplit-new vnew", "New file in a vertical split"],
   ["hsplit-new hnew", "New file in a horizontal split"],
   ["goto g", "Go to line", "line"],
@@ -124,9 +128,14 @@ function prompt(root?: string): Promise<string | undefined> {
     box.activeItems = items.slice(0, 1);
     if (
       def &&
-      ["open", "read", "write", "change-current-directory"].includes(
-        def.name,
-      ) &&
+      [
+        "open",
+        "vsplit",
+        "hsplit",
+        "read",
+        "write",
+        "change-current-directory",
+      ].includes(def.name) &&
       /\s/.test(raw)
     ) {
       const command = typed.split(/\s/)[0];
@@ -254,7 +263,7 @@ export async function commandLine(
     );
     if (!current() || answer !== action) return;
   }
-  if (actions[name]) {
+  if (actions[name] && !(arg && (name === "hsplit" || name === "vsplit"))) {
     await run(actions[name]);
     return;
   }
@@ -349,26 +358,29 @@ export async function commandLine(
         });
       return;
     }
-    case "read":
+    case "read": {
+      if (!arg) return message("Usage: :read path");
+      const value = new TextDecoder("utf-8", { fatal: true }).decode(
+        await v.workspace.fs.readFile(fileUri(arg, root)),
+      );
+      if (current())
+        await editor.edit((b) => {
+          for (const s of editor.selections) b.insert(s.active, value);
+        });
+      return;
+    }
+    case "vsplit":
+    case "hsplit":
     case "open": {
       if (!arg) {
-        if (name === "read") {
-          message("Usage: :read path");
-          return;
-        }
         await run("workbench.action.quickOpen");
         return;
       }
-      const uri = fileUri(arg, root);
-      if (name === "read") {
-        const value = new TextDecoder("utf-8", { fatal: true }).decode(
-          await v.workspace.fs.readFile(uri),
-        );
-        if (current())
-          await editor.edit((b) => {
-            for (const s of editor.selections) b.insert(s.active, value);
-          });
-      } else await v.window.showTextDocument(uri, { preview: false });
+      const target = await resolveTarget(arg, doc, true);
+      if (!current()) return;
+      if (!target) return message("Expected a file path");
+      if (name === "open") remember(editor);
+      await showTarget(target, name === "open" ? undefined : name);
       return;
     }
     case "pwd":
@@ -376,7 +388,7 @@ export async function commandLine(
       return;
     case "vsplit-new":
     case "hsplit-new":
-      await run(actions[name.split("-")[0]]);
+      await newGroup(name === "vsplit-new" ? "vsplit" : "hsplit");
       await run(actions.new);
       return;
     case "goto": {
@@ -384,6 +396,7 @@ export async function commandLine(
         message("Usage: :goto 42");
         return;
       }
+      remember(editor);
       const pos = doc.lineAt(Math.min(doc.lineCount, Number(arg)) - 1).range
         .start;
       editor.selection = new v.Selection(pos, pos);

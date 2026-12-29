@@ -53,6 +53,7 @@ export async function paths(
   input: string,
   foldersOnly: boolean,
 ) {
+  input = input.replace(/^["']/, "");
   const split = Math.max(input.lastIndexOf("/"), input.lastIndexOf("\\")) + 1;
   const prefix = input.slice(0, split);
   const partial = input.slice(split).toLowerCase();
@@ -151,12 +152,84 @@ export async function changedFiles() {
   }
 }
 
+type Target = { document: v.TextDocument; position?: v.Position };
+type Split = "vsplit" | "hsplit";
+
+export async function resolveTarget(
+  raw: string,
+  doc: v.TextDocument,
+  allowNew = false,
+): Promise<Target | undefined> {
+  const input = raw.replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+  const match = /:(\d+)(?::(\d+))?$/.exec(input);
+  const path = match ? input.slice(0, match.index) : input;
+  if (!path) return;
+  const roots = new Set([workingDirectory(doc)]);
+  if (!allowNew && doc.uri.scheme === "file") roots.add(dirname(doc.fileName));
+  for (const root of roots) {
+    if (!root && !allowNew && !isAbsolute(path) && !/^~[\\/]/.test(path))
+      continue;
+    let uri = fileUri(path, root);
+    try {
+      const stat = await v.workspace.fs.stat(uri);
+      if (!(stat.type & v.FileType.File)) {
+        if (allowNew) throw Error("Expected a file path");
+        continue;
+      }
+    } catch (error) {
+      if (
+        !(error instanceof v.FileSystemError) ||
+        error.code !== "FileNotFound"
+      )
+        throw error;
+      if (!allowNew) continue;
+      uri = uri.with({ scheme: "untitled" });
+    }
+    const document = await v.workspace.openTextDocument(uri);
+    if (!match) return { document };
+    const line = Math.min(
+      document.lineCount - 1,
+      Math.max(0, Number(match[1]) - 1),
+    );
+    const column = Math.max(0, Number(match[2] ?? 1) - 1);
+    let offset = 0;
+    let remaining = column;
+    for (const character of document.lineAt(line).text) {
+      if (remaining === 0) break;
+      offset += character.length;
+      remaining--;
+    }
+    const position = new v.Position(line, offset);
+    return { document, position };
+  }
+}
+
+export async function newGroup(split: Split) {
+  await v.commands.executeCommand(
+    split === "vsplit"
+      ? "workbench.action.newGroupRight"
+      : "workbench.action.newGroupBelow",
+  );
+}
+
+export async function showTarget(
+  { document, position }: Target,
+  split?: Split,
+) {
+  if (split) await newGroup(split);
+  const dest = await v.window.showTextDocument(document, {
+    viewColumn: v.window.tabGroups.activeTabGroup.viewColumn,
+    preview: false,
+  });
+  if (position) {
+    dest.selection = new v.Selection(position, position);
+    dest.revealRange(dest.selection);
+  }
+}
+
 export async function selectedFiles(editor: v.TextEditor) {
   const doc = editor.document;
-  const targets = new Map<
-    string,
-    { document: v.TextDocument; position?: v.Position }
-  >();
+  const targets = new Map<string, Target>();
   for (const selection of editor.selections) {
     const range = selection.isEmpty
       ? doc.getWordRangeAtPosition(selection.active, /[^\s"'<>]+/)
@@ -164,35 +237,9 @@ export async function selectedFiles(editor: v.TextEditor) {
     if (!range) continue;
     const raw = doc.getText(range).trim();
     if (!raw || /[\r\n]/.test(raw) || /^\w+:\/\//.test(raw)) continue;
-    const match = /:(\d+)(?::(\d+))?$/.exec(raw);
-    const path = match ? raw.slice(0, match.index) : raw;
-    const roots = new Set([
-      workingDirectory(doc),
-      doc.uri.scheme === "file" ? dirname(doc.fileName) : undefined,
-    ]);
-    let found = false;
-    for (const root of roots) {
-      if (!root && !isAbsolute(path)) continue;
-      const uri = fileUri(path, root);
-      const stat = await v.workspace.fs.stat(uri).then(
-        (s) => s,
-        () => undefined,
-      );
-      if (!stat || !(stat.type & v.FileType.File)) continue;
-      const document = await v.workspace.openTextDocument(uri);
-      const position = match
-        ? document.validatePosition(
-            new v.Position(
-              Math.max(0, Number(match[1]) - 1),
-              Math.max(0, Number(match[2] ?? 1) - 1),
-            ),
-          )
-        : undefined;
-      targets.set(uri.toString(), { document, position });
-      found = true;
-      break;
-    }
-    if (!found) return [];
+    const target = await resolveTarget(raw, doc);
+    if (!target) return [];
+    targets.set(target.document.uri.toString(), target);
   }
   return [...targets.values()];
 }

@@ -1,4 +1,11 @@
-import { changedFiles, pickFile, selectedFiles, pickBuffer } from "./files";
+import {
+  changedFiles,
+  newGroup,
+  showTarget,
+  pickFile,
+  selectedFiles,
+  pickBuffer,
+} from "./files";
 import * as v from "vscode";
 const run = (command: string, ...args: unknown[]) =>
   v.commands.executeCommand(command, ...args);
@@ -185,22 +192,9 @@ export async function navigate(
       return true;
     }
     remember(editor);
-    for (const { document, position } of targets) {
-      if (key !== "gf")
-        await run(
-          key === "ctrl+wF"
-            ? "workbench.action.newGroupRight"
-            : "workbench.action.newGroupBelow",
-        );
-      const dest = await v.window.showTextDocument(document, {
-        viewColumn: v.window.tabGroups.activeTabGroup.viewColumn,
-        preview: false,
-      });
-      if (position) {
-        dest.selection = new v.Selection(position, position);
-        dest.revealRange(dest.selection);
-      }
-    }
+    const split =
+      key === "gf" ? undefined : key === "ctrl+wF" ? "vsplit" : "hsplit";
+    for (const target of targets) await showTarget(target, split);
   } else if (key === " b") {
     const tab = await pickBuffer();
     if (tab && editor === v.window.activeTextEditor) {
@@ -226,11 +220,7 @@ export async function navigate(
     if (action === "q" && v.window.tabGroups.all.length > 1) {
       await v.window.tabGroups.close(v.window.tabGroups.activeTabGroup);
     } else if (action === "nv" || action === "ns") {
-      await run(
-        action === "nv"
-          ? "workbench.action.newGroupRight"
-          : "workbench.action.newGroupBelow",
-      );
+      await newGroup(action === "nv" ? "vsplit" : "hsplit");
       await run("workbench.action.files.newUntitledFile");
     } else if (windowActions[action])
       await run("workbench.action." + windowActions[action]);
