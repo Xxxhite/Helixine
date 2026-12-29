@@ -112,7 +112,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.3.0",
+  version: "0.3.1",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],

@@ -1,5 +1,5 @@
 import * as v from "vscode";
-import { Span, step, cursor } from "./core";
+import { Span, cursor } from "./core";
 import { Range, select, span } from "./objects";
 
 let last = "";
@@ -61,48 +61,55 @@ export function find(
   count: number,
   extend: boolean,
 ): Span[] {
-  const regex = new RegExp(pattern, "gmu");
+  const flag = pattern.match(/^\(\?(-?i)\)/);
+  const source = pattern.slice(flag?.[0].length ?? 0);
+  // Unicode property names in whole-word lookarounds are not search text.
+  const smartCase = !/\p{Lu}/u.test(source.replace(/\\[pP]\{[^}]+\}/g, ""));
+  const insensitive = flag ? flag[1] === "i" : smartCase;
+  const regex = new RegExp(source, insensitive ? "gimu" : "gmu");
   const result: Span[] = [];
   if (["/", "?", "n", "N"].includes(key)) {
     const backward = key === "?" || key === "N";
     const pos = cursor(text, spans[0]);
-
-    // Forward searches usually finish on the first pass. For reverse and
-    // wrapped searches resolve the target by index without retaining all matches.
-    let total = 0,
-      previous = 0,
-      remaining = count;
-    let target: Span | undefined;
+    // Keep at most count matches on either side, including wrap-around.
+    const direct: Span[] = [];
+    const wrapped: Span[] = [];
+    let before = 0;
+    let after = 0;
     for (const match of text.matchAll(regex)) {
-      if (match.index < ranges[0].start) previous++;
-      total++;
-      if (!backward && match.index > pos && --remaining === 0) {
-        target = span(match.index, match.index + match[0].length);
-        break;
-      }
+      const left = backward
+        ? match.index < ranges[0].start
+        : match.index <= pos;
+      const index = left ? before++ : after++;
+      if (!backward && index >= count) continue;
+      const buffer = left === backward ? direct : wrapped;
+      buffer[index % count] = span(match.index, match.index + match[0].length);
+      if (!backward && direct.length === count) break;
     }
+    const total = before + after;
     if (!total) return [];
-    if (!target) {
-      const wanted = backward ? previous - count : remaining - 1;
-      let index = ((wanted % total) + total) % total;
-      for (const match of text.matchAll(regex)) {
-        if (index-- === 0) {
-          target = span(match.index, match.index + match[0].length);
-          break;
-        }
-      }
+    function targetAt(n: number) {
+      const offset = (n - 1) % total;
+      if (!backward) return direct[offset] ?? wrapped[offset - after];
+      if (offset < before) return direct[(before - offset - 1) % count];
+      return wrapped[(total - offset - 1) % count];
     }
-    if (!target) return [];
-    if (!extend) return [target];
-    const anchor = spans[0].anchor;
-    return [
-      target.anchor < anchor
-        ? span(
-            spans[0].head === anchor ? step(text, anchor, 1) : anchor,
-            target.anchor,
-          )
-        : span(anchor, target.head),
-    ];
+    // VS Code keeps the primary selection first, even on backwards searches.
+    const primary = targetAt(count);
+    const selected = [primary];
+    if (extend) {
+      for (let n = 1; n < Math.min(count, total); n++)
+        selected.push(targetAt(count - n));
+    }
+    for (let i = extend ? 0 : 1; i < spans.length; i++) {
+      const { start, end } = ranges[i];
+      const overlap = selected.find((s) => s.anchor < end && start < s.head);
+      if (overlap) {
+        overlap.anchor = Math.min(start, overlap.anchor);
+        overlap.head = Math.max(end, overlap.head);
+      } else selected.push(spans[i]);
+    }
+    return selected;
   }
   for (const r of ranges) {
     const value = text.slice(r.start, r.end);

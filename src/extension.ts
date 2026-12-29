@@ -7,6 +7,7 @@ import { WordLabels } from "./labels";
 import { Span, Mode, bounds, cursor, move, step } from "./core";
 import { WeaselInput } from "./weasel";
 import { commandLine, Numbers } from "./commands";
+import { plan, pair } from "./objects";
 import { advanced } from "./editing";
 import { History } from "./memory";
 import { binding, reload } from "./preferences";
@@ -294,6 +295,16 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
       await v.commands.executeCommand("setContext", "helixine.window", true);
     return;
   }
+  if (prefix === "mr" || prefix === "md") {
+    const [open, close] = pair(input);
+    const content = open === close ? doc.getText() : "";
+    if (content && spans.some((s) => content[cursor(content, s)] === open)) {
+      prefix = count = "";
+      showMode();
+      v.window.setStatusBarMessage("Cursor on ambiguous surround pair", 1800);
+      return;
+    }
+  }
   if (
     (!prefix &&
       ["g", " ", "f", "F", "t", "T", "r", "m", '"'].includes(input)) ||
@@ -550,8 +561,8 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     }
     if (!current()) return;
     if (["p", "P", "R"].includes(key) && !register.length) return;
-    const edits = ranges
-      .map(({ start, end }, index) => {
+    const { sorted, spans: result } = plan(
+      ranges.map(({ start, end }, index) => {
         let value = "";
         if (pending === "r") {
           if (input.length !== 1)
@@ -581,17 +592,13 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
           } else if (key === "p") start = end;
           if (key === "P") end = start;
         }
-        return { start, end, value, index };
-      })
-      .sort((a, b) => a.start - b.start);
-    const result: Span[] = [];
-    let delta = 0;
+        const eol = doc.eol === v.EndOfLine.CRLF ? "\r\n" : "\n";
+        return { start, end, value: value.replace(/\r?\n/g, eol) };
+      }),
+    );
     const ok = await editor.edit((builder) => {
-      for (const edit of edits) {
+      for (const edit of sorted)
         builder.replace(new v.Range(at(edit.start), at(edit.end)), edit.value);
-        result[edit.index] = point(edit.start + delta);
-        delta += edit.value.length - (edit.end - edit.start);
-      }
     });
     if (ok) {
       apply(result);
@@ -645,7 +652,7 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
             ? times - 1
             : key === "gg"
               ? 0
-              : doc.lineCount - 1;
+              : doc.lineCount - 1 - Number(text.endsWith("\n"));
         target = offset(
           new v.Position(
             Math.max(0, Math.min(doc.lineCount - 1, line)),

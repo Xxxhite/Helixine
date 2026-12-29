@@ -32,19 +32,14 @@ export async function advanced(
   const read = (r: Range) => text.slice(r.start, r.end);
   const at = (pos: number) => doc.positionAt(pos);
   const offset = (pos: v.Position) => doc.offsetAt(pos);
-  async function replace(edits: Replacement[], selectInside = false) {
+  async function replace(edits: Replacement[]) {
     if (!current() || !edits.length) return;
     const { sorted, spans: result } = plan(edits);
     const ok = await editor.edit((builder) => {
       for (const edit of sorted)
         builder.replace(new v.Range(at(edit.start), at(edit.end)), edit.value);
     });
-    if (ok)
-      apply(
-        selectInside
-          ? result.map((s) => span(s.anchor + 1, s.head - 1))
-          : result,
-      );
+    if (ok) apply(result);
   }
   if (/^m[ia][ftc]$/.test(key)) {
     v.window.setStatusBarMessage(
@@ -70,10 +65,7 @@ export async function advanced(
     );
   } else if (key.startsWith("ms")) {
     const [open, close] = pair(key[2]);
-    await replace(
-      ranges.map((r) => ({ ...r, value: open + read(r) + close })),
-      true,
-    );
+    await replace(ranges.map((r) => ({ ...r, value: open + read(r) + close })));
   } else if (key.startsWith("mr") || key.startsWith("md")) {
     const [open, close] = key[1] === "r" ? pair(key[3]) : ["", ""];
     const unique = new Map<number, Range>();

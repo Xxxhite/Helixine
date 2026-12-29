@@ -24,6 +24,10 @@ The status bar shows **NOR** (Normal), **INS** (Insert), or **SEL** (Select). Pr
 | Ctrl+W then v or s | Split right or down |
 | :help | Browse commands |
 
+In Normal mode, `2w` selects the last motion. Use `v2w` to extend across both. Paste, replace and surround keep the result selected, including any added delimiters.
+
+Search ignores case unless the pattern contains uppercase letters. Use `vn` or `vN` to add a match as a separate selection.
+
 ## Insert mode
 
 Use Ctrl+W and Alt+D to delete words, Ctrl+U and Ctrl+K to delete to a line boundary, Ctrl+R followed by a register to insert its contents, and Ctrl+X for completion. Tab skips an adjacent closing delimiter or indents. Suggestions and snippets retain their native controls.

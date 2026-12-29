@@ -46,7 +46,6 @@ export function move(
       : newline - Number(text[newline - 1] === "\r");
   }
   let anchor = start;
-  if (s.head > s.anchor && key.toLowerCase() === "w") pos = anchor = s.head;
   if (key === "x" || key === "X") {
     const [left, right] = bounds(s);
     pos = left;
@@ -63,13 +62,11 @@ export function move(
     for (let n = 0; n < count; n++) pos = step(text, end(), 1);
     return { anchor, head: pos };
   }
-  const kind = (at: number) => {
-    const char = String.fromCodePoint(text.codePointAt(at) ?? 32);
-    if (/\s/u.test(char)) return 0;
-    return key === key.toUpperCase() || /[\p{L}\p{N}_]/u.test(char) ? 1 : 2;
-  };
-  const word = key.toLowerCase();
-  if (target !== undefined) pos = target;
+  if (/^[wWbBeE]$/.test(key)) {
+    const result = moveWord(text, s, key, count);
+    if (!extend) return result;
+    pos = cursor(text, result);
+  } else if (target !== undefined) pos = target;
   else
     for (let n = 0; n < count; n++) {
       if (key === "h") pos = Math.max(lineStart(), prev());
@@ -80,26 +77,73 @@ export function move(
         pos =
           lineStart() +
           (text.slice(lineStart(), end()).match(/^\s*/)?.[0].length ?? 0);
-      else if (word === "w") {
-        const group = kind(pos);
-        while (pos < text.length && kind(pos) === group) pos = next();
-        while (pos < text.length && !kind(pos)) pos = next();
-      } else if (word === "b") {
-        while (pos && !kind(prev())) pos = prev();
-        const group = kind(prev());
-        while (pos && kind(prev()) === group) pos = prev();
-      } else if (word === "e") {
-        pos = next();
-        while (pos < text.length && !kind(pos)) pos = next();
-        const group = kind(pos);
-        while (next() < text.length && kind(next()) === group) pos = next();
-      }
     }
-  const selects =
-    ["b", "w", "e"].includes(word) || ["f", "F", "t", "T"].includes(key);
+  const selects = ["f", "F", "t", "T"].includes(key);
   if (!extend && !selects) return { anchor: pos, head: pos };
   // Keep the anchor character selected when crossing it in either direction.
   if (extend) anchor = s.head < s.anchor ? step(text, s.anchor, -1) : s.anchor;
   if (pos < anchor) return { anchor: step(text, anchor, 1), head: pos };
-  return { anchor, head: word === "w" ? pos : step(text, pos, 1) };
+  return { anchor, head: step(text, pos, 1) };
+}
+
+function moveWord(
+  text: string,
+  selection: Span,
+  key: string,
+  count: number,
+): Span {
+  const backward = key.toLowerCase() === "b";
+  const toStart = key.toLowerCase() === "w";
+  const long = key === key.toUpperCase();
+  const direction = backward ? -1 : 1;
+  const atEnd = (pos: number) => (backward ? pos === 0 : pos === text.length);
+  if (atEnd(selection.head)) return selection;
+
+  function kind(pos: number) {
+    const char = String.fromCodePoint(text.codePointAt(pos)!);
+    if (/[\r\n]/.test(char)) return "newline";
+    if (/\s/u.test(char)) return "space";
+    return long || /[\p{L}\p{N}_]/u.test(char) ? "word" : "punctuation";
+  }
+
+  const start = cursor(text, selection);
+  let anchor = backward ? step(text, start, 1) : start;
+  let head = backward ? start : step(text, start, 1);
+  let previous = start < text.length ? kind(start) : undefined;
+  for (let n = 0; n < count && !atEnd(head); n++) {
+    // The first boundary starts a fresh selection. The next one ends it.
+    let starting = true;
+    while (!atEnd(head)) {
+      const next = step(text, head, direction);
+      const current = kind(backward ? next : head);
+      // Helix treats CR as trailing whitespace and LF as a line boundary.
+      // Keep the resulting VS Code selection on a complete CRLF.
+      if (text.startsWith("\r\n", backward ? next : head)) {
+        if (!starting && !toStart) break;
+        if (starting || backward) anchor = head;
+        head = next;
+        previous = "newline";
+        if (!backward) break;
+        starting = false;
+        continue;
+      }
+      if (starting && current === "newline") {
+        anchor = head = next;
+        previous = current;
+        continue;
+      }
+      const boundary =
+        current !== previous &&
+        (current === "newline" ||
+          (toStart
+            ? current !== "space"
+            : previous !== "space" && previous !== "newline"));
+      if (boundary && !starting) break;
+      if (boundary || (starting && previous === "newline")) anchor = head;
+      previous = current;
+      head = next;
+      starting = false;
+    }
+  }
+  return { anchor, head };
 }

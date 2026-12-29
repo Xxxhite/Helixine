@@ -40,11 +40,32 @@ exports.run = async () => {
     await check("surround", "foo bar", async () => {
       await keys("m", "i", "w", "m", "s", "(");
       assert.equal(text(), "(foo) bar");
-      assert.equal(selection(), "foo");
+      assert.equal(selection(), "(foo)");
       await keys("m", "r", "(", "[");
       assert.equal(text(), "[foo] bar");
+      assert.equal(selection(), "[foo]");
       await keys("m", "d", "]");
       assert.equal(text(), "foo bar");
+    });
+    await check("word counts and pasted ranges", "one two three", async () => {
+      await keys("2", "w");
+      assert.equal(selection(), "two ");
+      await keys("y", "p");
+      assert.equal(selection(), "two ");
+      await keys("d");
+      assert.equal(text(), "one two three");
+      place(0);
+      await keys("v", "2", "w");
+      assert.equal(selection(), "one two ");
+    });
+    await check("smart case and wrapped matches", "cat CAT cat", async () => {
+      await keys("m", "i", "w", "*", "v", "3", "n");
+      assert.equal(editor.selections.length, 3);
+      assert.equal(editor.selection.start.character, 0);
+      await keys("r", "X");
+      assert.equal(text(), "XXX XXX XXX");
+      await keys("d");
+      assert.equal(text(), "  ");
     });
     await check("multi-edit", "one\ntwo\nthree", async () => {
       await keys("%", "alt+s", "m", "s", '"');
@@ -193,7 +214,10 @@ exports.run = async () => {
         await keys("N");
         assert.equal(editor.selection.start.character, 7);
         await keys("v", "n", "escape");
-        assert.equal(selection(), "ab ab");
+        assert.deepEqual(
+          editor.selections.map((s) => editor.document.getText(s)),
+          ["ab", "ab"],
+        );
       },
     );
     await check(
@@ -247,16 +271,21 @@ exports.run = async () => {
       assert.equal(text(), "hello!?temp");
     });
     await check("split and focus", "abc", async () => {
+      async function waitForGroup(count, column) {
+        const ready = () =>
+          v.window.tabGroups.all.length === count &&
+          v.window.activeTextEditor?.viewColumn === column;
+        for (let i = 0; i < 60 && !ready(); i++) await wait(50);
+        assert.equal(v.window.tabGroups.all.length, count);
+        assert.equal(v.window.activeTextEditor?.viewColumn, column);
+      }
       const before = v.window.tabGroups.all.length;
       await keys("ctrl+w", "v");
-      await wait(240);
-      assert.equal(v.window.tabGroups.all.length, before + 1);
+      await waitForGroup(before + 1, 2);
       await keys("ctrl+w", "h");
-      await wait(200);
-      assert.equal(v.window.activeTextEditor.viewColumn, 1);
+      await waitForGroup(before + 1, 1);
       await keys("ctrl+w", "o");
-      await wait(250);
-      assert.equal(v.window.tabGroups.all.length, before);
+      await waitForGroup(before, 1);
       editor = v.window.activeTextEditor;
     });
     delete result.current;
