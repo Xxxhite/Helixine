@@ -87,6 +87,7 @@ function showMode() {
 }
 let lineNumbers: Numbers | undefined;
 const commands = {
+  setSelections,
   registers,
   numbers: () =>
     lineNumbers ??
@@ -634,7 +635,8 @@ async function dispatch(
       throw Error("Shell commands cannot run from a macro");
     return pipe(editor, key, ranges, apply);
   }
-  if (await advanced(editor, text, spans, ranges, key, times, apply)) return;
+  if (await advanced(editor, text, spans, ranges, key, times, apply, numbered))
+    return;
   if (key === "%") return apply([{ anchor: 0, head: text.length }]);
   if (key === ",") return apply([spans[0]]);
   if (key === ";") return apply(spans.map((s) => point(cursor(text, s))));

@@ -184,15 +184,22 @@ export function normalize(spans: Span[]) {
 }
 
 export function merge(spans: Span[], adjacent: boolean) {
-  const ranges = spans.map(bounds).sort((a, b) => a[0] - b[0]);
+  const sorted = spans
+    .map((s, index) => ({ range: bounds(s), index }))
+    .sort((a, b) => a.range[0] - b.range[0]);
   const output: Span[] = [];
-  for (const [start, end] of ranges) {
+  let primary = 0;
+  for (const {
+    range: [start, end],
+    index,
+  } of sorted) {
     const last = output.at(-1);
     if (last && (!adjacent || start <= last.head))
       last.head = Math.max(last.head, end);
     else output.push(span(start, end));
+    if (index === 0) primary = output.length - 1;
   }
-  return output;
+  return rotate(output, primary);
 }
 
 export function rotate<T>(values: T[], steps: number) {

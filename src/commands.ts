@@ -1,3 +1,4 @@
+import { plan } from "./objects";
 import { remember } from "./navigation";
 import { travel } from "./timeline";
 import { runShell } from "./shell";
@@ -43,7 +44,7 @@ const definitions = [
   ["hsplit-new hnew", "New file in a horizontal split"],
   ["goto g", "Go to line", "line"],
   ["format fmt", "Format document"],
-  ["sort", "Sort selections"],
+  ["sort", "Sort selections", "-r / --reverse, -i / --insensitive"],
   ["line-ending", "Show or set line ending", "lf / crlf"],
   ["indent-style", "Show or set indentation", "t / 1–8"],
   ["set-language lang", "Set language", "language ID"],
@@ -206,6 +207,10 @@ const actions: Record<string, string> = {
 };
 export type Numbers = "smart" | "absolute" | "relative";
 interface Context {
+  setSelections: (
+    editor: v.TextEditor,
+    selections: v.Selection[],
+  ) => Promise<void>;
   numbers: () => Numbers;
   setNumbers: (mode: Numbers) => void;
   registers: Map<string, string[]>;
@@ -407,17 +412,52 @@ export async function commandLine(
       return;
     }
     case "sort": {
-      const selections = editor.selections
-        .slice()
-        .sort((a, b) => a.start.compareTo(b.start));
+      const flags = new Set(rest);
+      if (
+        rest.some(
+          (flag) => !["-i", "-r", "--reverse", "--insensitive"].includes(flag),
+        )
+      ) {
+        message("Usage: :sort [-i] [-r]");
+        return;
+      }
+      const selections = editor.selections;
       if (selections.length < 2) {
         message("Create multiple selections with Alt+s or s first");
         return;
       }
-      const values = selections.map((s) => doc.getText(s)).sort();
-      await editor.edit((builder) =>
-        selections.forEach((s, i) => builder.replace(s, values[i])),
-      );
+      const insensitive = flags.has("-i") || flags.has("--insensitive");
+      const direction = flags.has("-r") || flags.has("--reverse") ? -1 : 1;
+      const edits = selections.map((s) => ({
+        start: doc.offsetAt(s.start),
+        end: doc.offsetAt(s.end),
+        value: doc.getText(s),
+      }));
+      const ordered = [...edits].sort((a, b) => a.start - b.start);
+      const values = ordered.map(({ value }) => ({
+        value,
+        key: Buffer.from(insensitive ? value.toLowerCase() : value),
+      }));
+      values.sort((a, b) => direction * Buffer.compare(a.key, b.key));
+      if (ordered.every((edit, i) => edit.value === values[i].value)) return;
+      ordered.forEach((edit, i) => (edit.value = values[i].value));
+      const { sorted, spans } = plan(edits);
+      const ok = await editor.edit((builder) => {
+        for (const edit of sorted)
+          builder.replace(selections[edit.index], edit.value);
+      });
+      if (ok && editor === v.window.activeTextEditor) {
+        await context.setSelections(
+          editor,
+          spans.map(({ anchor, head }, i) => {
+            const start = doc.positionAt(anchor);
+            const end = doc.positionAt(head);
+            return selections[i].isReversed
+              ? new v.Selection(end, start)
+              : new v.Selection(start, end);
+          }),
+        );
+      }
       return;
     }
     case "line-ending": {

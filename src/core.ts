@@ -157,8 +157,12 @@ function cells(char: string, column: number, tabSize: number) {
     ? 2
     : 1;
 }
-export function displayColumn(text: string, offset: number, tabSize: number) {
-  let column = 0;
+export function displayColumn(
+  text: string,
+  offset: number,
+  tabSize: number,
+  column = 0,
+) {
   for (const { segment, index } of segmenter.segment(text)) {
     if (index >= offset) break;
     column += cells(segment, column, tabSize);

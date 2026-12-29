@@ -1,7 +1,7 @@
 import { options } from "./preferences";
 import * as v from "vscode";
 import { Span, cursor } from "./core";
-import { Range, select, span } from "./objects";
+import { Range, span } from "./objects";
 
 let last = "";
 export function lastPattern() {
@@ -112,11 +112,15 @@ export function find(
     for (let i = extend ? 0 : 1; i < spans.length; i++) selected.push(spans[i]);
     return selected;
   }
-  for (const r of ranges) {
+  const order = ranges
+    .map((_, i) => i)
+    .sort((a, b) => ranges[a].start - ranges[b].start);
+  for (const index of order) {
+    const r = ranges[index];
     const value = text.slice(r.start, r.end);
     regex.lastIndex = 0;
     if (key === "K" || key === "alt+shift+k") {
-      if (regex.test(value) === (key === "K")) result.push(select(r));
+      if (regex.test(value) === (key === "K")) result.push(spans[index]);
       continue;
     }
     let start = r.start;
@@ -124,7 +128,7 @@ export function find(
       const left = r.start + m.index;
       const end = left + m[0].length;
       if (key === "s") result.push(span(left, end));
-      else if (left > start) result.push(span(start, left));
+      else if (left > start || end > left) result.push(span(start, left));
       start = end;
     }
     if (key !== "s" && start < r.end) result.push(span(start, r.end));

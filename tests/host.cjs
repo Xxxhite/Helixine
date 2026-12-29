@@ -90,6 +90,80 @@ exports.run = async () => {
       await keys("alt+shift+9");
       assert.equal(text(), '"two"\n"three"\n"one"');
     });
+    await check("grouped rotation and replay", "b\nA\nz\nD\nA", async () => {
+      await keys("%", "alt+s", ")", "Q", "3", "alt+shift+9", "Q");
+      assert.equal(text(), "A\nz\nb\nA\nD");
+      assert.equal(selection(), "z");
+      await keys("q");
+      assert.equal(text(), "z\nb\nA\nD\nA");
+      await keys("u");
+      assert.equal(text(), "A\nz\nb\nA\nD");
+    });
+    await check("align multiple columns", "a=1:x\nlong=12:y", async () => {
+      const pos = (i) => editor.document.positionAt(i);
+      editor.selections = [1, 3, 10, 13].map(
+        (i) => new v.Selection(pos(i), pos(i + 1)),
+      );
+      await wait(100);
+      await keys("&");
+      assert.equal(text(), "a   =1 :x\nlong=12:y");
+      assert.equal(selection(), "=");
+      await keys("d");
+      assert.equal(text(), "a   1 x\nlong12y");
+    });
+    await check("sort flags and primary", "bbb\na\nCC\nzz", async () => {
+      await keys("%", "alt+s", ")");
+      await run("helixine.command", "sort -r -i");
+      assert.equal(text(), "zz\nCC\nbbb\na");
+      assert.equal(selection(), "CC");
+      await keys(",", "d");
+      assert.equal(text(), "zz\n\nbbb\na");
+    });
+    await check("empty split field", "a\n\nb\n", async () => {
+      await keys("%", "alt+s", ")", ",", "d");
+      assert.equal(text(), "a\nb\n");
+    });
+    await check("selection filters and split", "a,,b", async () => {
+      const { find } = require(
+        require("node:path").join(
+          v.extensions.getExtension("xxxhite.helixine").extensionPath,
+          "out",
+          "search",
+        ),
+      );
+      const spans = [
+        { anchor: 4, head: 3 },
+        { anchor: 1, head: 0 },
+      ];
+      const ranges = [
+        { start: 3, end: 4 },
+        { start: 0, end: 1 },
+      ];
+      assert.deepEqual(find(text(), ".", "K", ranges, spans, 1, false), [
+        spans[1],
+        spans[0],
+      ]);
+      assert.deepEqual(
+        find(text(), "b", "alt+shift+k", ranges, spans, 1, false),
+        [spans[1]],
+      );
+      assert.deepEqual(
+        find(
+          text(),
+          ",",
+          "S",
+          [{ start: 0, end: 4 }],
+          [{ anchor: 0, head: 4 }],
+          1,
+          false,
+        ),
+        [
+          { anchor: 0, head: 1 },
+          { anchor: 2, head: 2 },
+          { anchor: 3, head: 4 },
+        ],
+      );
+    });
     await check("registers", "cat dog", async () => {
       await keys("m", "i", "w", '"', "a", "y");
       place(4);
