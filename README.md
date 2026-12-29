@@ -187,6 +187,6 @@ select = "underline"
 
 ## 构建
 
-Windows 构建小狼毫辅助程序需要系统自带的 .NET Framework 4.x C# 编译器。使用 Node.js 22 或更新版本。运行 npm ci，再运行 npm run package。通过 VS Code 的 Install from VSIX 安装。manifest.cjs 用于生成 package.json 中的键位，修改后运行 node manifest.cjs。
+Windows 构建小狼毫辅助程序需要系统自带的 .NET Framework 4.x C# 编译器。使用 Node.js 22 或更新版本。运行 npm ci，再运行 npm run package。安装包生成在 `dist/` 目录。通过 VS Code 的 Install from VSIX 安装。manifest.cjs 用于生成 package.json 中的键位，修改后运行 node manifest.cjs。
 
 运行 `npm test` 检查编辑逻辑，`npm run test:host` 在独立的 VS Code 窗口验证实际编辑操作，需要本机安装 VS Code 并配置 code 命令。

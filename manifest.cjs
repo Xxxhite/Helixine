@@ -140,8 +140,9 @@ const manifest = {
     test: "npm run build && node --test tests/*.test.cjs",
     build: "tsc && node build-native.cjs",
     "vscode:prepublish": "npm run build",
+    prepackage: `node -e "require('node:fs').mkdirSync('dist', { recursive: true })"`,
     package:
-      "vsce package --readme-path README.en.md --no-dependencies --allow-missing-repository --skip-license",
+      "vsce package --out dist --readme-path README.en.md --no-dependencies --allow-missing-repository --skip-license",
   },
   devDependencies,
   contributes: {
