@@ -64,9 +64,25 @@ exports.run = async () => {
       assert.equal(editor.selection.start.character, 0);
       await keys("r", "X");
       assert.equal(text(), "XXX XXX XXX");
+      await keys("u");
+      assert.equal(text(), "cat CAT cat");
+      assert.equal(editor.selections.length, 3);
       await keys("d");
       assert.equal(text(), "  ");
     });
+    await check(
+      "rapid word motions across punctuation",
+      "ab,cd ef",
+      async () => {
+        for (let i = 0; i < 30; i++) {
+          place(0);
+          await keys("w", "w");
+          assert.equal(selection(), ",");
+        }
+        await keys("d");
+        assert.equal(text(), "abcd ef");
+      },
+    );
     await check("multi-edit", "one\ntwo\nthree", async () => {
       await keys("%", "alt+s", "m", "s", '"');
       assert.equal(text(), '"one"\n"two"\n"three"');
@@ -129,6 +145,102 @@ exports.run = async () => {
       },
     );
     const colon = (value) => run("helixine.command", value);
+    await check("insert entry replay", "abc\ndef", async () => {
+      await keys("A", "X", "escape", "g", "j", ".");
+      assert.equal(text(), "abcX\ndefX");
+      place(0);
+      await keys("m", "i", "w", "a", "!", "escape");
+      assert.equal(selection(), "abcX!");
+    });
+    await check(
+      "repeat insertion with deletion",
+      "one two\nthree four",
+      async () => {
+        await keys("A", "ctrl+w", "X", "escape", "g", "j", ".");
+        assert.equal(text(), "one X\nthree X");
+      },
+    );
+    await check("macro register prompt replay", "cat dog cat", async () => {
+      const source = "/cat<ret>rX";
+      const doc = editor.document;
+      await editor.edit((b) =>
+        b.insert(doc.lineAt(0).range.end, "\n" + source),
+      );
+      place(doc.offsetAt(doc.lineAt(1).range.start));
+      await keys("v", "g", "l", '"', "a", "y");
+      place(0);
+      await keys('"', "a", "q");
+      assert.equal(text().split("\n")[0], "cat dog XXX");
+      await colon("clear-register a");
+      place(0);
+      await keys('"', "a", "q");
+      assert.equal(text().split("\n")[0], "cat dog XXX");
+    });
+    await check("chronological edits and branches", "abcd", async () => {
+      await keys("d", "d", "u", "r", "X", "alt+u");
+      assert.equal(text(), "cd");
+      await colon("earlier 1");
+      assert.equal(text(), "bcd");
+      await colon("later 2");
+      assert.equal(text(), "Xcd");
+    });
+    await check("directory, exclusive write and shell", "hello", async () => {
+      const path = require("node:path");
+      await colon("cd " + path.dirname(file));
+      await colon("w saved copy.txt");
+      assert.equal(
+        fs.readFileSync(
+          path.join(path.dirname(file), "saved copy.txt"),
+          "utf8",
+        ),
+        "hello",
+      );
+      await colon("q");
+      await wait(120);
+      assert.equal(v.window.activeTextEditor.document, editor.document);
+      editor = v.window.activeTextEditor;
+      const { pipe } = require("../out/shell");
+      const range = [{ start: 0, end: 5 }];
+      const command =
+        process.platform === "win32" ? "findstr hello" : "grep hello";
+      await pipe(editor, "|", range, () => {}, command);
+      assert.equal(text().trim(), "hello");
+      await pipe(editor, "!", range, () => {}, "echo before");
+      assert.ok(text().startsWith("before"), text());
+      await colon("sh echo helixine");
+      assert.equal(
+        v.window.activeTextEditor.document.getText().trim(),
+        "helixine",
+      );
+      await run("workbench.action.revertAndCloseActiveEditor");
+      await wait(120);
+    });
+    await check(
+      "config insert, prefix and search options",
+      "foo FOO foo",
+      async () => {
+        const config = v.workspace
+          .getConfiguration("helixine")
+          .get("configPath");
+        const old = fs.readFileSync(config, "utf8");
+        try {
+          fs.writeFileSync(
+            config,
+            '[keys.insert]\nz="normal_mode"\n[keys.normal.space]\nx="select_all"\n[editor.search]\nsmart-case=false\nwrap-around=false\n',
+          );
+          await colon("config-reload");
+          await keys("i", "z", "m", "i", "w", "*", "n");
+          assert.equal(editor.selection.start.character, 8);
+          await keys("n");
+          assert.equal(editor.selection.start.character, 8);
+          await keys(" ", "x");
+          assert.equal(selection(), text());
+        } finally {
+          fs.writeFileSync(config, old);
+          await colon("config-reload");
+        }
+      },
+    );
     await check("colon goto and options", "bbb\nccc\naaa", async () => {
       await colon(":2");
       assert.equal(editor.selection.active.line, 1);

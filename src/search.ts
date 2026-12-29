@@ -1,3 +1,4 @@
+import { options } from "./preferences";
 import * as v from "vscode";
 import { Span, cursor } from "./core";
 import { Range, select, span } from "./objects";
@@ -6,7 +7,12 @@ let last = "";
 export function lastPattern() {
   return last;
 }
-const history: string[] = [];
+let history: string[] = [];
+let storage: v.Memento | undefined;
+export function loadSearch(state: v.Memento) {
+  storage = state;
+  history = state.get<string[]>("searches", []);
+}
 export const searchKeys = new Set([
   "s",
   "S",
@@ -64,7 +70,9 @@ export function find(
   const flag = pattern.match(/^\(\?(-?i)\)/);
   const source = pattern.slice(flag?.[0].length ?? 0);
   // Unicode property names in whole-word lookarounds are not search text.
-  const smartCase = !/\p{Lu}/u.test(source.replace(/\\[pP]\{[^}]+\}/g, ""));
+  const smartCase =
+    options.smartCase &&
+    !/\p{Lu}/u.test(source.replace(/\\[pP]\{[^}]+\}/g, ""));
   const insensitive = flag ? flag[1] === "i" : smartCase;
   const regex = new RegExp(source, insensitive ? "gimu" : "gmu");
   const result: Span[] = [];
@@ -87,7 +95,7 @@ export function find(
       if (!backward && direct.length === count) break;
     }
     const total = before + after;
-    if (!total) return [];
+    if (!total || (!options.wrap && direct.length < count)) return [];
     function targetAt(n: number) {
       const offset = (n - 1) % total;
       if (!backward) return direct[offset] ?? wrapped[offset - after];
@@ -101,14 +109,7 @@ export function find(
       for (let n = 1; n < Math.min(count, total); n++)
         selected.push(targetAt(count - n));
     }
-    for (let i = extend ? 0 : 1; i < spans.length; i++) {
-      const { start, end } = ranges[i];
-      const overlap = selected.find((s) => s.anchor < end && start < s.head);
-      if (overlap) {
-        overlap.anchor = Math.min(start, overlap.anchor);
-        overlap.head = Math.max(end, overlap.head);
-      } else selected.push(spans[i]);
-    }
+    for (let i = extend ? 0 : 1; i < spans.length; i++) selected.push(spans[i]);
     return selected;
   }
   for (const r of ranges) {
@@ -140,6 +141,9 @@ export async function search(
   count: number,
   extend: boolean,
   apply: (result: Span[]) => void,
+  provided?: string,
+  record?: (pattern?: string) => void,
+  readRegister?: (name: string) => Promise<string[]>,
 ) {
   const version = editor.document.version;
   const current = () =>
@@ -157,10 +161,23 @@ export async function search(
     else v.window.setStatusBarMessage("No previous search", 1800);
     return;
   }
+  if (provided !== undefined) {
+    if (key === "/" || key === "?") last = provided;
+    apply(results(provided));
+    return;
+  }
   const box = v.window.createQuickPick<v.QuickPickItem>();
   box.title = prompts[key];
   box.placeholder = "Regular expression";
   box.items = history.map((label) => ({ label }));
+  let awaitingRegister = false;
+  let closed = false;
+  const register = v.commands.registerCommand("helixine.searchRegister", () => {
+    awaitingRegister = true;
+    clearTimeout(timer);
+    box.title = "Insert register";
+  });
+  await v.commands.executeCommand("setContext", "helixine.searchPrompt", true);
   const viewport = editor.visibleRanges[0];
   let accepted = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -178,7 +195,24 @@ export async function search(
     }
   }
   await new Promise<void>((resolve) => {
-    box.onDidChangeValue((value) => {
+    let previous = "";
+    box.onDidChangeValue(async (value) => {
+      if (awaitingRegister && readRegister) {
+        awaitingRegister = false;
+        box.title = prompts[key];
+        let index = 0;
+        while (index < previous.length && previous[index] === value[index])
+          index++;
+        const name = value[index];
+        const base = previous;
+        if (name) {
+          const [insert = ""] = await readRegister(name);
+          if (!closed && box.value === value)
+            box.value = base.slice(0, index) + insert + base.slice(index);
+        }
+        return;
+      }
+      previous = value;
       clearTimeout(timer);
       box.activeItems = [];
       timer = setTimeout(() => preview(value), 70);
@@ -196,11 +230,21 @@ export async function search(
       if (i >= 0) history.splice(i, 1);
       history.unshift(value);
       if (history.length > 24) history.pop();
+      void storage?.update("searches", history.slice());
+      record?.(value);
       accepted = true;
       box.hide();
     });
     box.onDidHide(() => {
       clearTimeout(timer);
+      closed = true;
+      register.dispose();
+      void v.commands.executeCommand(
+        "setContext",
+        "helixine.searchPrompt",
+        false,
+      );
+      if (!accepted) record?.();
       if (!accepted && current()) {
         apply(spans);
         if (viewport)

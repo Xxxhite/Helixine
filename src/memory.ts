@@ -1,32 +1,89 @@
 import * as v from "vscode";
 
-type Event = { key: string } | { insert: string };
+type InsertStep = { text: string } | { key: string };
+const encode = (text: string) => text.replaceAll("<", "<lt>");
+const special: Record<string, string> = {
+  esc: "escape",
+  lt: "<",
+  space: " ",
+  ret: "\n",
+  tab: "\t",
+};
+
 export class History {
-  private recording?: { name: string; events: Event[] };
-  private macros = new Map<string, Event[]>();
+  constructor(private registers: Map<string, string[]>) {}
+  private recording?: { name: string; keys: string[] };
+  private pending: string[] = [];
+  private entry = "";
+  private lengths: number[] = [];
   private active?: {
     document: v.TextDocument;
     start: number;
     end: number;
     valid: boolean;
   };
-  private lastInsert = "";
+  private steps: InsertStep[] = [];
+  private lastInsert?: { entry: string; steps: InsertStep[] };
   replaying = false;
   get label() {
     return this.recording ? " REC " + this.recording.name : "";
   }
   toggle(name: string) {
     if (this.recording) {
-      this.macros.set(this.recording.name, this.recording.events);
+      const { name, keys } = this.recording;
+      this.registers.set(name, [keys.join("")]);
       this.recording = undefined;
-    } else this.recording = { name, events: [] };
+    } else this.recording = { name, keys: [] };
   }
   key(key: string) {
-    if (!this.replaying) this.recording?.events.push({ key });
+    if (!this.recording || this.replaying) return;
+    const token =
+      key === "escape"
+        ? "<esc>"
+        : key.length === 1
+          ? encode(key)
+          : "<" + key + ">";
+    this.recording.keys.push(token);
   }
-  begin(editor: v.TextEditor) {
+  prompt(value?: string) {
+    if (!this.recording || this.replaying) return;
+    if (value) this.recording.keys.push(encode(value), "<ret>");
+    else this.recording.keys.pop();
+  }
+  answer() {
+    if (!this.replaying) return;
+    const end = this.pending.indexOf("\n");
+    if (end < 0) throw Error("Incomplete macro prompt");
+    const answer = this.pending.splice(0, end + 1);
+    return answer.slice(0, -1).join("");
+  }
+  begin(editor: v.TextEditor, entry: string, lengths: number[]) {
+    this.steps = [];
+    this.entry = entry;
+    this.lengths = lengths;
+    this.resume(editor);
+  }
+  private resume(editor: v.TextEditor) {
     const start = editor.document.offsetAt(editor.selection.start);
     this.active = { document: editor.document, start, end: start, valid: true };
+  }
+  async shortcut(editor: v.TextEditor, key: string, run: () => Promise<void>) {
+    const active = this.active;
+    if (!active || !active.valid || active.document !== editor.document)
+      return run();
+    const doc = active.document;
+    const text = doc.getText(
+      new v.Range(doc.positionAt(active.start), doc.positionAt(active.end)),
+    );
+    if (text) this.steps.push({ text });
+    this.steps.push({ key });
+    this.active = undefined;
+    this.lengths = [];
+    try {
+      await run();
+    } finally {
+      if (editor === v.window.activeTextEditor) this.resume(editor);
+    }
   }
   track(event: v.TextDocumentChangeEvent) {
     const active = this.active;
@@ -49,26 +106,69 @@ export class History {
   finish(editor?: v.TextEditor) {
     const active = this.active;
     this.active = undefined;
-    if (
-      !active ||
-      !active.valid ||
-      editor?.document !== active.document ||
-      this.replaying
-    )
+    if (!active || !active.valid || editor?.document !== active.document)
       return;
     const doc = active.document;
-    const insert = doc.getText(
+    const text = doc.getText(
       new v.Range(doc.positionAt(active.start), doc.positionAt(active.end)),
     );
-    if (!insert) return;
-    this.lastInsert = insert;
-    this.recording?.events.push({ insert });
+    if (
+      this.lengths.length === editor.selections.length &&
+      (this.entry === "a" || this.entry === "i")
+    ) {
+      editor.selections = editor.selections.map((selection, i) => {
+        const pos = doc.offsetAt(selection.active);
+        const length = this.lengths[i];
+        if (!selection.isEmpty || !length) return selection;
+        return this.entry === "a"
+          ? new v.Selection(
+              doc.positionAt(Math.max(0, pos - length - text.length)),
+              selection.active,
+            )
+          : new v.Selection(doc.positionAt(pos + length), selection.active);
+      });
+    }
+    if (this.replaying) return;
+    if (text) this.steps.push({ text });
+    if (this.steps.length || ["o", "O", "c", "alt+c"].includes(this.entry))
+      this.lastInsert = { entry: this.entry, steps: this.steps };
+    if (this.recording)
+      for (const step of this.steps) {
+        if ("key" in step) this.key(step.key);
+        else this.recording.keys.push(encode(step.text));
+      }
   }
-  async repeat(editor: v.TextEditor, count: number) {
-    if (this.lastInsert && this.lastInsert.length * count <= 1000000)
-      await editor.insertSnippet(
-        new v.SnippetString().appendText(this.lastInsert.repeat(count)),
-      );
+  async repeat(
+    editor: v.TextEditor,
+    count: number,
+    handle: (key: string) => Promise<void>,
+  ) {
+    const last = this.lastInsert;
+    if (!last) return;
+    const size = last.steps.reduce(
+      (sum, step) => sum + ("text" in step ? step.text.length : 1),
+      0,
+    );
+    if (size * count > 1000000) throw Error("Repeat too large");
+    const previous = this.replaying;
+    this.replaying = true;
+    try {
+      for (let i = 0; i < count && editor === v.window.activeTextEditor; i++) {
+        await handle(last.entry);
+        if (!this.active || this.active.document !== editor.document) return;
+        for (const step of last.steps) {
+          if (editor !== v.window.activeTextEditor) return;
+          if ("key" in step) await handle(step.key);
+          else
+            await editor.insertSnippet(
+              new v.SnippetString().appendText(step.text),
+            );
+        }
+        await handle("escape");
+      }
+    } finally {
+      this.replaying = previous;
+    }
   }
   async play(
     name: string,
@@ -76,22 +176,42 @@ export class History {
     editor: v.TextEditor,
     handle: (key: string) => Promise<void>,
   ) {
-    const events = this.macros.get(name);
-    if (!events?.length || this.replaying || this.recording) return;
-    if (count * events.length > 10000)
+    const source = this.registers.get(name)?.[0];
+    if (!source || this.replaying || this.recording) return;
+    if (count * source.length > 10000)
       throw Error("Macro exceeds 10,000 steps");
+    const keys = Array.from(
+      source.matchAll(/<([^<>]+)>|./gsu),
+      ([raw, token]) =>
+        token
+          ? ((Object.hasOwn(special, token) ? special[token] : undefined) ??
+            token.replace(/^C-/, "ctrl+").replace(/^A-/, "alt+"))
+          : raw,
+    );
     this.replaying = true;
     try {
-      for (let i = 0; i < count; i++)
-        for (const event of events) {
-          if (v.window.activeTextEditor !== editor) return;
-          if ("key" in event) await handle(event.key);
-          else
-            await editor.insertSnippet(
-              new v.SnippetString().appendText(event.insert),
+      for (let i = 0; i < count; i++) {
+        this.pending = [...keys];
+        while (this.pending.length && editor === v.window.activeTextEditor) {
+          if (this.active) {
+            const end = this.pending.findIndex(
+              (k) =>
+                k === "escape" || k.startsWith("ctrl+") || k.startsWith("alt+"),
             );
+            const text = this.pending
+              .splice(0, end < 0 ? this.pending.length : end)
+              .join("");
+            if (text)
+              await editor.insertSnippet(
+                new v.SnippetString().appendText(text),
+              );
+            if (!this.pending.length) break;
+          }
+          await handle(this.pending.shift()!);
         }
+      }
     } finally {
+      this.pending = [];
       this.replaying = false;
     }
   }

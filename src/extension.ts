@@ -1,20 +1,22 @@
+import { checkpoint, travel, undo } from "./timeline";
 import * as v from "vscode";
 import { insertKey, insertRegister } from "./insert";
 import { navigate, remember } from "./navigation";
-import { search, searchKeys, lastPattern } from "./search";
+import { search, searchKeys, lastPattern, loadSearch } from "./search";
 import { WordLabels } from "./labels";
 
 import { Span, Mode, bounds, cursor, move, step } from "./core";
 import { WeaselInput } from "./weasel";
-import { commandLine, Numbers } from "./commands";
-import { plan, pair } from "./objects";
+import { commandLine, Numbers, loadCommands } from "./commands";
+import { pipes, pipe } from "./shell";
+import { plan, pair, normalize } from "./objects";
 import { advanced } from "./editing";
 import { History } from "./memory";
-import { binding, reload } from "./preferences";
+import { binding, reload, options } from "./preferences";
 
 let weasel: WeaselInput;
-const history = new History();
 const registers = new Map<string, string[]>();
+const history = new History(registers);
 let registerName = "";
 async function readRegister(editor: v.TextEditor, name: string) {
   switch (name) {
@@ -60,17 +62,19 @@ const hints: Record<string, string> = {
 let mode: Mode = "normal";
 let count = "";
 let prefix = "";
+let customPrefix = "";
 
 let status: v.StatusBarItem;
 let queue = Promise.resolve();
 const labels = new WordLabels();
-let lastFind: string[] = [];
+let lastMotion: string[] = [];
 const run = (command: string) => v.commands.executeCommand(command);
 function showMode() {
   status.text =
     mode.slice(0, 3).toUpperCase() +
     " " +
     count +
+    customPrefix +
     prefix.replace(" ", "Space ").replace("ctrl+", "C-") +
     history.label +
     (registerName ? ' "' + registerName : "") +
@@ -84,6 +88,7 @@ const commands = {
   registers,
   numbers: () =>
     lineNumbers ??
+    options.numbers ??
     (v.workspace.getConfiguration("helixine").get("smartLineNumbers", true)
       ? "smart"
       : "absolute"),
@@ -94,22 +99,24 @@ const commands = {
 };
 function refresh() {
   showMode();
+  const numbers = lineNumbers ?? options.numbers;
   const smart = v.workspace
     .getConfiguration("helixine")
     .get<boolean>("smartLineNumbers", true);
   for (const editor of v.window.visibleTextEditors) {
     editor.options = {
       cursorStyle:
-        mode === "insert"
+        options.cursors[mode] ??
+        (mode === "insert"
           ? v.TextEditorCursorStyle.Line
           : mode === "select"
             ? v.TextEditorCursorStyle.Underline
-            : v.TextEditorCursorStyle.Block,
-      ...(smart || lineNumbers
+            : v.TextEditorCursorStyle.Block),
+      ...(smart || numbers
         ? {
             lineNumbers:
-              lineNumbers === "absolute" ||
-              ((lineNumbers ?? "smart") === "smart" && mode === "insert")
+              numbers === "absolute" ||
+              ((numbers ?? "smart") === "smart" && mode === "insert")
                 ? v.TextEditorLineNumbersStyle.On
                 : v.TextEditorLineNumbersStyle.Relative,
           }
@@ -124,10 +131,11 @@ async function clearContexts() {
     ),
   );
 }
-async function change(next: Mode) {
+async function change(next: Mode, entry = "", lengths: number[] = []) {
   const editor = v.window.activeTextEditor;
   if (mode === "insert" && next !== "insert") history.finish(editor);
-  if (next === "insert" && mode !== "insert" && editor) history.begin(editor);
+  if (next === "insert" && mode !== "insert" && editor)
+    history.begin(editor, entry, lengths);
   mode = next;
   prefix = count = "";
   refresh();
@@ -137,6 +145,8 @@ async function change(next: Mode) {
   ]);
 }
 export async function activate(context: v.ExtensionContext) {
+  loadCommands(context.workspaceState);
+  loadSearch(context.workspaceState);
   await reload();
   weasel = new WeaselInput(context, () => mode);
   weasel.configure();
@@ -147,7 +157,10 @@ export async function activate(context: v.ExtensionContext) {
     status,
     labels,
     v.workspace.onDidChangeTextDocument((event) => history.track(event)),
-    v.commands.registerCommand("helixine.reload", reload),
+    v.commands.registerCommand("helixine.reload", async () => {
+      await reload();
+      refresh();
+    }),
     v.commands.registerCommand("helixine.command", async (value?: string) => {
       const editor = v.window.activeTextEditor;
       if (editor)
@@ -161,6 +174,7 @@ export async function activate(context: v.ExtensionContext) {
     v.window.onDidChangeWindowState(() => void weasel.sync()),
     v.window.onDidChangeActiveTextEditor(() => {
       labels.dispose();
+      customPrefix = "";
       void clearContexts();
       registerName = "";
       void weasel.sync();
@@ -168,7 +182,8 @@ export async function activate(context: v.ExtensionContext) {
       refresh();
     }),
     v.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("helixine.configPath")) void reload();
+      if (event.affectsConfiguration("helixine.configPath"))
+        void reload().then(refresh);
       if (event.affectsConfiguration("helixine.ime.weasel.enabled"))
         weasel.configure();
       if (event.affectsConfiguration("helixine")) refresh();
@@ -178,10 +193,31 @@ export async function activate(context: v.ExtensionContext) {
       queue = queue
         .then(async () => {
           if (editor && editor === v.window.activeTextEditor) {
-            const mapping = prefix ? undefined : binding(mode, key);
+            const sequence = customPrefix + key;
+            let mapping = prefix ? undefined : binding(mode, sequence);
+            if (mapping?.[0] === "prefix") {
+              customPrefix = sequence + " ";
+              showMode();
+              return;
+            }
+            if (customPrefix) {
+              if (
+                !mapping &&
+                key !== "escape" &&
+                customPrefix.length === 2 &&
+                [" ", "g", "m", "z", "Z", "[", "]"].includes(customPrefix[0])
+              )
+                mapping = [customPrefix[0], key];
+              customPrefix = "";
+              showMode();
+              if (!mapping) return;
+            }
             for (const part of mapping ?? [key]) {
               if (editor !== v.window.activeTextEditor) break;
+              if (mode !== "insert" || part === "ctrl+s") checkpoint(editor);
               await handle(editor, part);
+              if (mode !== "insert" && editor === v.window.activeTextEditor)
+                checkpoint(editor);
             }
           }
         })
@@ -196,8 +232,6 @@ export async function activate(context: v.ExtensionContext) {
 }
 
 const delegates: Record<string, string> = {
-  u: "undo",
-  U: "redo",
   gd: "editor.action.revealDefinition",
   gr: "editor.action.goToReferences",
   gi: "editor.action.goToImplementation",
@@ -217,20 +251,67 @@ const delegates: Record<string, string> = {
   "alt+m": "editor.action.moveSelectionToNextFindMatch",
 };
 
+function sameSelections(a: readonly v.Selection[], b: readonly v.Selection[]) {
+  return (
+    a.length === b.length &&
+    a.every(
+      (s, i) => s.anchor.isEqual(b[i].anchor) && s.active.isEqual(b[i].active),
+    )
+  );
+}
+
+// The host can echo an older selection after a newer setter has returned.
+// Serialize only changes that actually move a selection, including macro steps.
+function setSelections(editor: v.TextEditor, selections: v.Selection[]) {
+  if (sameSelections(editor.selections, selections)) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const listener = v.window.onDidChangeTextEditorSelection((event) => {
+      if (event.textEditor !== editor) return;
+      if (
+        event.kind === v.TextEditorSelectionChangeKind.Mouse ||
+        event.kind === v.TextEditorSelectionChangeKind.Keyboard ||
+        sameSelections(event.selections, selections)
+      )
+        finish();
+    });
+    // Some hosts coalesce updates or clamp a selection without sending an echo.
+    const timeout = setTimeout(finish, 80);
+    function finish() {
+      clearTimeout(timeout);
+      listener.dispose();
+      resolve();
+    }
+    editor.selections = selections;
+  });
+}
+
 async function handle(editor: v.TextEditor, input: string, repeated = false) {
-  if (!input) return;
-  const doc = editor.document;
-  const offset = (p: v.Position) => doc.offsetAt(p);
-  const at = (n: number) => doc.positionAt(n);
+  let settled: Promise<void> | undefined;
   const apply = (result: Span[]) => {
-    if (!result.length) return;
-    editor.selections = result.map(
-      (s) => new v.Selection(at(s.anchor), at(s.head)),
+    if (!result.length || editor !== v.window.activeTextEditor) return;
+    const at = (n: number) => editor.document.positionAt(n);
+    settled = setSelections(
+      editor,
+      normalize(result).map((s) => new v.Selection(at(s.anchor), at(s.head))),
     );
     const active = editor.selection.active;
     if (!editor.visibleRanges.some((range) => range.contains(active)))
       editor.revealRange(new v.Range(active, active));
   };
+  await dispatch(editor, input, repeated, apply);
+  await settled;
+}
+
+async function dispatch(
+  editor: v.TextEditor,
+  input: string,
+  repeated: boolean,
+  apply: (result: Span[]) => void,
+) {
+  if (!input) return;
+  const doc = editor.document;
+  const offset = (p: v.Position) => doc.offsetAt(p);
+  const at = (n: number) => doc.positionAt(n);
   const point = (head: number) => ({ anchor: head, head });
   const spans = editor.selections.map((s) => ({
     anchor: offset(s.anchor),
@@ -270,7 +351,9 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
       await v.commands.executeCommand("setContext", "helixine.register", true);
       return;
     }
-    await insertKey(editor, input);
+    if (input.startsWith("ctrl+") || input.startsWith("alt+"))
+      await history.shortcut(editor, input, () => insertKey(editor, input));
+    else await insertKey(editor, input);
     return;
   }
   if (!prefix && /^\d$/.test(input) && (count || input !== "0")) {
@@ -351,6 +434,8 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     labels.start(editor);
     return;
   }
+  if (pending === "[" || pending === "]" || (pending === "m" && input === "m"))
+    lastMotion = [pending, input];
   if (await navigate(editor, key, times, mode === "select")) return;
   if (["gg", "ge", "G", "gd", "gi", "gy", "gr"].includes(key)) remember(editor);
   if (key === "gj" || key === "gk") key = key[1];
@@ -375,12 +460,19 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     }
     return;
   }
-  if (key === "alt+." && lastFind.length) {
-    prefix = lastFind[0];
+  if (key === "alt+." && lastMotion.length) {
+    prefix = lastMotion[0];
     count = String(times);
-    return handle(editor, lastFind[1], true);
+    return handle(editor, lastMotion[1], true);
   }
-  if (key === ".") return history.repeat(editor, times);
+  if (key === ".") {
+    try {
+      await history.repeat(editor, times, (k) => handle(editor, k, true));
+    } finally {
+      if (!history.replaying) await weasel.sync();
+    }
+    return;
+  }
 
   if (key === "ctrl+d" || key === "ctrl+u") {
     const visible = editor.visibleRanges[0];
@@ -395,6 +487,9 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     });
     return;
   }
+  if (key === "u" || key === "U") return undo(editor, key === "U", times);
+  if (key === "alt+u" || key === "alt+shift+u")
+    return travel(editor, key === "alt+shift+u", String(times));
   if (delegates[key]) {
     await run(delegates[key]);
     return;
@@ -406,7 +501,7 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
         ? "editor.action.insertLineAfter"
         : "editor.action.insertLineBefore",
     );
-    return change("insert");
+    return change("insert", key);
   }
   // Common collapsed cursor motions only need the current line.
   if (
@@ -439,8 +534,20 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     );
     return;
   }
-  if (key.startsWith(":"))
-    return commandLine(editor, commands, key.slice(1) || undefined);
+  if (key.startsWith(":")) {
+    const value = key.slice(1) || history.answer();
+    if (
+      history.replaying &&
+      value &&
+      !/^(?:\d+|g|goto|sort|set|toggle|echo|char|fmt|format)(?:\s|$)/.test(
+        value,
+      )
+    )
+      throw Error("This command cannot run from a macro");
+    return commandLine(editor, commands, value, (value) =>
+      history.prompt(value),
+    );
+  }
   if (key === "alt+shift+j") {
     const edits: v.Range[] = [];
     for (const sel of editor.selections) {
@@ -487,6 +594,11 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     const [start, end] = bounds(s);
     return { start, end: end === start ? step(text, start, 1) : end };
   });
+  if (pipes.has(key)) {
+    if (history.replaying)
+      throw Error("Shell commands cannot run from a macro");
+    return pipe(editor, key, ranges, apply);
+  }
   if (await advanced(editor, text, spans, ranges, key, times, apply)) return;
   if (key === "%") return apply([{ anchor: 0, head: text.length }]);
   if (key === ",") return apply([spans[0]]);
@@ -510,7 +622,11 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
         return point(key === "a" ? end : start);
       }),
     );
-    return change("insert");
+    return change(
+      "insert",
+      key,
+      ranges.map((r) => r.end - r.start),
+    );
   }
   if (searchKeys.has(key)) {
     await search(
@@ -522,6 +638,11 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
       times,
       mode === "select",
       apply,
+      ["n", "N", "*", "alt+s", "alt+shift+8"].includes(key)
+        ? undefined
+        : history.answer(),
+      (value) => history.prompt(value),
+      (name) => readRegister(editor, name),
     );
     return;
   }
@@ -602,12 +723,12 @@ async function handle(editor: v.TextEditor, input: string, repeated = false) {
     });
     if (ok) {
       apply(result);
-      await change(key === "c" ? "insert" : "normal");
+      await change(key === "c" ? "insert" : "normal", noYank ? "alt+c" : key);
     }
     return;
   }
   const find = ["f", "F", "t", "T"].includes(pending);
-  if (find) lastFind = [pending, input];
+  if (find) lastMotion = [pending, input];
   if (
     !find &&
     ![

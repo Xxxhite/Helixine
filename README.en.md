@@ -32,11 +32,19 @@ Search ignores case unless the pattern contains uppercase letters. Use `vn` or `
 
 Use Ctrl+W and Alt+D to delete words, Ctrl+U and Ctrl+K to delete to a line boundary, Ctrl+R followed by a register to insert its contents, and Ctrl+X for completion. Tab skips an adjacent closing delimiter or indents. Suggestions and snippets retain their native controls.
 
+## Commands and history
+
+Use `:cd` and Space F to browse a directory. `:w path` creates a UTF-8 copy without overwriting files. `:reg` shows macros and text registers. In a search prompt, press Ctrl+R followed by a register name. Search and command history are stored per workspace. Shell and echo commands stay in memory only.
+
+Alt+U (unshifted) and Alt+Shift+U visit earlier and later edits. Try `:earlier 2` or `:later 5m`. History is limited to 64 snapshots per document and approximately one million UTF-16 units in total per document. Large documents use native undo and redo for step counts.
+
+In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter selections, Alt+| to send input, ! or Alt+! to insert output, and $ to keep successful matches. Commands run with your user permissions. Undo cannot reverse external side effects. Multiple selections require confirmation. Each command has a 10-second timeout and a 1 MiB output limit per stream.
+
 ## Settings
 
 - **helixine.smartLineNumbers** switches to absolute numbers in Insert.
 - **helixine.prefixHints** shows available keys in the status bar.
-- **helixine.configPath** optionally loads common Normal and Select mappings from a local TOML file. Run **Helixine: Reload Config** after editing it.
+- **helixine.configPath** optionally loads common Normal, Select and Insert mappings, cursor shapes, line numbers and search options from a local TOML file. Run **Helixine: Reload Config** after editing it.
 - **helixine.ime.weasel.enabled** enables Windows Weasel input switching. It requires left Shift to toggle English input and is off by default.
 
-Helixine uses VS Code for language features, windows, and undo history. Text objects are based on delimiters and words. There is no bundled syntax parser or shell command runner.
+Helixine uses VS Code for language features, windows, and undo history. Text objects are based on delimiters and words. There is no bundled syntax parser.

@@ -74,22 +74,46 @@ export function objectAt(
   around: boolean,
   count: number,
 ): Range | undefined {
-  if (key === "w" || key === "W" || key === "p") {
-    const regex =
-      key === "w"
-        ? /[\p{L}\p{M}\p{N}_]+|[^\s\p{L}\p{M}\p{N}_]+/gu
-        : key === "W"
-          ? /\S+/gu
-          : /[^\r\n]+(?:\r?\n(?![ \t]*\r?\n)[^\r\n]+)*/g;
+  if (key === "w" || key === "W") {
+    if (pos >= text.length) return;
+    if (/\s/u.test(text[pos])) {
+      // A long-word object can start immediately after its last character.
+      if (key !== "W" || !pos || /\s/u.test(text[pos - 1])) return;
+      pos = step(text, pos, -1);
+    }
+    const word = /[\p{L}\p{M}\p{N}_]/u;
+    const isWord = word.test(String.fromCodePoint(text.codePointAt(pos)!));
+    const same = (at: number) => {
+      const char = String.fromCodePoint(text.codePointAt(at)!);
+      return !/\s/u.test(char) && (key === "W" || word.test(char) === isWord);
+    };
+    let start = pos;
+    let end = step(text, pos, 1);
+    while (start > 0) {
+      const previous = step(text, start, -1);
+      if (!same(previous)) break;
+      start = previous;
+    }
+    while (end < text.length && same(end)) end = step(text, end, 1);
+    if (around) {
+      const beforeSpaces = end;
+      while (end < text.length && /[ \t]/.test(text[end])) end++;
+      if (end === beforeSpaces)
+        while (start && /[ \t]/.test(text[start - 1])) start--;
+    }
+    return { start, end };
+  }
+  if (key === "p") {
     let start: number | undefined;
-    for (const m of text.matchAll(regex)) {
-      let end = m.index + m[0].length;
+    for (const match of text.matchAll(
+      /[^\r\n]+(?:\r?\n(?![ \t]*\r?\n)[^\r\n]+)*/g,
+    )) {
+      let end = match.index + match[0].length;
       if (end <= pos) continue;
-      start ??= m.index;
+      start ??= match.index;
       if (--count > 0) continue;
       if (around) {
-        const trailing =
-          text.slice(end).match(key === "p" ? /^\s*/ : /^[ \t]*/)?.[0] || "";
+        const trailing = text.slice(end).match(/^\s*/)?.[0] ?? "";
         if (trailing) end += trailing.length;
         else while (start && /[ \t]/.test(text[start - 1])) start--;
       }
@@ -128,6 +152,34 @@ export function plan(replacements: Replacement[]) {
     delta += value.length - (end - start);
   }
   return { sorted, spans };
+}
+
+// Merge intersecting selections without changing primary order or direction.
+// Adjacent matches remain separate so that a subsequent edit targets each one.
+export function normalize(spans: Span[]) {
+  if (spans.length < 2) return spans;
+  const sorted = spans
+    .map((s, index) => {
+      const [start, end] = bounds(s);
+      return { start, end, index };
+    })
+    .sort((a, b) => a.start - b.start);
+  const groups: typeof sorted = [];
+  for (const range of sorted) {
+    const last = groups.at(-1);
+    if (last && (range.start < last.end || range.start === last.start)) {
+      last.end = Math.max(range.end, last.end);
+      last.index = Math.min(range.index, last.index);
+    } else groups.push(range);
+  }
+  if (groups.length === spans.length) return spans;
+  return groups
+    .sort((a, b) => a.index - b.index)
+    .map(({ start, end, index }) =>
+      spans[index].head < spans[index].anchor
+        ? span(end, start)
+        : span(start, end),
+    );
 }
 
 export function merge(spans: Span[], adjacent: boolean) {

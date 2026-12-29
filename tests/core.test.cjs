@@ -10,6 +10,7 @@ const {
   transform,
   trim,
   merge,
+  normalize,
   rotate,
 } = require("../out/objects");
 
@@ -58,6 +59,10 @@ test("multi edits retain the primary range after length changes", () => {
   assert.throws(() => plan([a, a]), /Overlapping/);
 });
 test("rotate and merge overlapping or adjacent selections", () => {
+  assert.deepEqual(
+    normalize([span(8, 5), span(0, 2), span(2, 6), span(7, 9)]),
+    [span(9, 2), span(0, 2)],
+  );
   assert.deepEqual(rotate([1, 2, 3], -1), [3, 1, 2]);
   assert.deepEqual(merge([span(2, 1), span(0, 1), span(4, 5)], true), [
     span(0, 2),

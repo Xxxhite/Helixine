@@ -1,10 +1,23 @@
+import { travel } from "./timeline";
+import { runShell } from "./shell";
 import * as v from "vscode";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, resolve } from "node:path";
-import { reload } from "./preferences";
+import {
+  changeDirectory,
+  fileUri,
+  paths,
+  workingDirectory,
+  writeAs,
+} from "./files";
+import { options } from "./preferences";
 
 const definitions = [
-  ["write w", "Save current file"],
+  ["write w", "Save current file or create a new UTF-8 copy", "optional path"],
+  ["change-current-directory cd", "Change working directory", "directory"],
+  ["run-shell-command sh", "Run a shell command", "command"],
+  ["earlier", "Go to an earlier edit", "steps or duration"],
+  ["later", "Go to a later edit", "steps or duration"],
+  ["registers reg", "Show registers"],
   ["update u", "Save if modified"],
   ["write-all wa", "Save all files"],
   [
@@ -61,7 +74,12 @@ const definitions = [
   const aliases = names.split(" ");
   return { name: aliases[0], aliases, description, usage };
 });
-const recent: string[] = [];
+let state: v.Memento | undefined;
+let recent: string[] = [];
+export function loadCommands(storage: v.Memento) {
+  state = storage;
+  recent = storage.get<string[]>("commands", []);
+}
 const message = (text: string) => {
   v.window.setStatusBarMessage("Helixine  " + text, 3500);
 };
@@ -69,12 +87,14 @@ const run = (command: string, ...args: unknown[]) =>
   v.commands.executeCommand(command, ...args);
 type Item = v.QuickPickItem & { value: string };
 
-function prompt(): Promise<string | undefined> {
+function prompt(root?: string): Promise<string | undefined> {
   const box = v.window.createQuickPick<Item>();
   box.title = ":";
   box.placeholder =
     "Type a command or line number. Enter to run, Esc to cancel.";
+  let generation = 0;
   const update = (raw: string) => {
+    const id = ++generation;
     const typed = raw.trim();
     const items: Item[] = [];
     if (typed) items.push({ label: typed, value: typed, alwaysShow: true });
@@ -102,12 +122,42 @@ function prompt(): Promise<string | undefined> {
         .join("   ");
     box.items = items;
     box.activeItems = items.slice(0, 1);
+    if (
+      def &&
+      ["open", "read", "write", "change-current-directory"].includes(
+        def.name,
+      ) &&
+      /\s/.test(raw)
+    ) {
+      const command = typed.split(/\s/)[0];
+      const input = raw.trimStart().slice(command.length).trimStart();
+      void paths(root, input, def.name === "change-current-directory")
+        .then((list) => {
+          if (id !== generation) return;
+          box.items = [
+            ...items,
+            ...list.map((path) => ({
+              label: path,
+              value: command + " " + path,
+              alwaysShow: true,
+            })),
+          ];
+          box.activeItems = items.slice(0, 1);
+        })
+        .catch(() => {
+          /* A partial path may not exist yet. */
+        });
+    }
   };
   return new Promise((resolve) => {
     box.onDidChangeValue(update);
     box.onDidAccept(() => {
       const selected = box.activeItems[0]?.value;
       const command = selected ?? box.value.trim();
+      if (selected && selected !== box.value && /[\\/]$/.test(selected)) {
+        box.value = selected;
+        return;
+      }
       if (
         selected &&
         selected !== box.value.trim() &&
@@ -124,6 +174,7 @@ function prompt(): Promise<string | undefined> {
       box.hide();
     });
     box.onDidHide(() => {
+      generation++;
       resolve(undefined);
       box.dispose();
     });
@@ -154,12 +205,18 @@ export async function commandLine(
   editor: v.TextEditor,
   context: Context,
   provided?: string,
+  record?: (value?: string) => void,
 ): Promise<void> {
   const doc = editor.document;
   const version = doc.version;
   const current = () =>
     editor === v.window.activeTextEditor && doc.version === version;
-  const raw = (provided ?? (await prompt()))?.trim().replace(/^:/, "").trim();
+  const root = workingDirectory(doc);
+  const raw = (provided ?? (await prompt(root)))
+    ?.trim()
+    .replace(/^:/, "")
+    .trim();
+  if (provided === undefined) record?.(raw);
   if (!raw || !current()) return;
   const [first, ...rest] = raw.split(/\s+/);
   const number = /^\d+$/.test(raw);
@@ -176,11 +233,6 @@ export async function commandLine(
     message(":" + first + " takes no arguments");
     return;
   }
-  const root =
-    v.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath ??
-    (doc.uri.scheme === "file"
-      ? dirname(doc.fileName)
-      : v.workspace.workspaceFolders?.[0]?.uri.fsPath);
   if (name === "help") return await commandLine(editor, context);
   if (name !== "clear-register") context.registers.set(":", [raw]);
   if (name !== "clear-register") {
@@ -188,6 +240,10 @@ export async function commandLine(
     if (index >= 0) recent.splice(index, 1);
     recent.unshift(raw);
     recent.length = Math.min(12, recent.length);
+    void state?.update(
+      "commands",
+      recent.filter((value) => !/^(echo|sh|run-shell-command)\b/.test(value)),
+    );
   }
   if ((name === "reload" || name === "quit!") && doc.isDirty) {
     const action = name === "reload" ? "Reload" : "Discard and close";
@@ -203,6 +259,22 @@ export async function commandLine(
     return;
   }
   switch (name) {
+    case "run-shell-command":
+      return runShell(editor, arg);
+    case "earlier":
+    case "later":
+      return travel(editor, name === "later", arg);
+    case "registers": {
+      const items = [...context.registers].map(([key, values]) => ({
+        label: key || '"',
+        description: values.join("  ").slice(0, 200),
+      }));
+      if (!items.length) return message("No registers");
+      await v.window.showQuickPick(items, { title: "Registers" });
+      return;
+    }
+    case "change-current-directory":
+      return changeDirectory(fileUri(arg || "~", root));
     case "quit!":
       await run(
         doc.isDirty
@@ -213,6 +285,10 @@ export async function commandLine(
     case "write":
     case "update":
     case "write-quit":
+      if (name === "write" && arg) {
+        await writeAs(editor, fileUri(arg, root));
+        return;
+      }
       if (name === "update" && !doc.isDirty) return;
       if (!(await doc.save())) return;
       if (
@@ -283,15 +359,7 @@ export async function commandLine(
         await run("workbench.action.quickOpen");
         return;
       }
-      const file = arg.replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
-      const path = /^~[\\/]/.test(file)
-        ? resolve(homedir(), file.slice(2))
-        : file;
-      if (!isAbsolute(path) && !root) {
-        message("Enter an absolute path");
-        return;
-      }
-      const uri = v.Uri.file(isAbsolute(path) ? path : resolve(root!, path));
+      const uri = fileUri(arg, root);
       if (name === "read") {
         const value = new TextDecoder("utf-8", { fatal: true }).decode(
           await v.workspace.fs.readFile(uri),
@@ -375,7 +443,7 @@ export async function commandLine(
       else await v.languages.setTextDocumentLanguage(doc, arg);
       return;
     case "config-reload":
-      await reload();
+      await run("helixine.reload");
       return;
     case "config-open": {
       const path = v.workspace
@@ -398,6 +466,15 @@ export async function commandLine(
     case "set-option":
     case "toggle-option": {
       const [option, ...values] = rest;
+      if (option === "search.smart-case" || option === "search.wrap-around") {
+        const field = option === "search.smart-case" ? "smartCase" : "wrap";
+        if (name === "set-option") {
+          if (values.length !== 1 || !["true", "false"].includes(values[0]))
+            return message("Expected true or false");
+          options[field] = values[0] === "true";
+        } else if (name === "toggle-option") options[field] = !options[field];
+        return message(option + " " + options[field]);
+      }
       if (
         option !== "line-number" ||
         values.some((v) => !["smart", "relative", "absolute"].includes(v))

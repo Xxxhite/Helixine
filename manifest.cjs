@@ -39,6 +39,10 @@ keys.push(
     "ctrl+/",
     "alt+c",
     "alt+.",
+    "alt+u",
+    "alt+shift+u",
+    "alt+shift+1",
+    "alt+shift+\\",
     "alt+j",
     "alt+k",
     "alt+d",
@@ -94,7 +98,11 @@ const bindings = keys.map(({ key, args }) => {
     args.length === 1
       ? "(helixine.mode != insert || helixine.register)"
       : "helixine.mode != insert";
-  return bind(key, args, "helixine.mode && " + condition);
+  const mapped =
+    args.length === 1
+      ? " || helixine.insertKeys =~ /," + args.codePointAt(0) + ",/"
+      : "";
+  return bind(key, args, "helixine.mode && (" + condition + mapped + ")");
 });
 for (const key of insertKeys)
   bindings.push(
@@ -108,11 +116,16 @@ for (const key of insertKeys)
           : ""),
     ),
   );
+bindings.push({
+  key: "ctrl+r",
+  command: "helixine.searchRegister",
+  when: "helixine.searchPrompt && inQuickOpen",
+});
 const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "xxxhite",
-  version: "0.3.1",
+  version: "0.4.1",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -137,7 +150,7 @@ const manifest = {
           scope: "application",
           default: "",
           description:
-            "Absolute path to a Helix TOML file. Supports common keys.normal and keys.select mappings.",
+            "Absolute path to a Helix TOML file. Supports common keys.normal, keys.select and keys.insert mappings.",
         },
         "helixine.prefixHints": {
           type: "boolean",

@@ -1,3 +1,4 @@
+import { changedFiles, pickFile } from "./files";
 import * as v from "vscode";
 const run = (command: string, ...args: unknown[]) =>
   v.commands.executeCommand(command, ...args);
@@ -18,8 +19,6 @@ const commands: Record<string, string> = {
   " E": "workbench.files.action.showActiveFileInExplorer",
   " S": "workbench.action.showAllSymbols",
   " D": "workbench.actions.view.problems",
-  " g": "workbench.view.scm",
-  " F": "workbench.action.quickOpen",
   " f": "workbench.action.quickOpen",
   " b": "workbench.action.showAllEditors",
   " s": "workbench.action.gotoSymbol",
@@ -115,7 +114,9 @@ export async function navigate(
     }
     key = lastPicker;
   }
-  if ([" d", " j", " S", " F", " f", " b", " s", " /", " ?"].includes(key))
+  if (
+    [" d", " j", " S", " g", " F", " f", " b", " s", " /", " ?"].includes(key)
+  )
     lastPicker = key;
   const doc = editor.document;
   const pos = editor.selection.active;
@@ -131,11 +132,15 @@ export async function navigate(
       v.TextEditorRevealType.InCenterIfOutsideViewport,
     );
   }
-  if (["ctrl+s", "ctrl+o", "ctrl+i", " j"].includes(key))
+  if (key === " F") await pickFile(doc);
+  else if (key === " g") await changedFiles();
+  else if (["ctrl+s", "ctrl+o", "ctrl+i", " j"].includes(key))
     await jump(editor, key, count);
   else if (key.startsWith("ctrl+w")) {
     const action = key.slice(6).replace("ctrl+", "");
-    if (action === "nv" || action === "ns") {
+    if (action === "q" && v.window.tabGroups.all.length > 1) {
+      await v.window.tabGroups.close(v.window.tabGroups.activeTabGroup);
+    } else if (action === "nv" || action === "ns") {
       await run("workbench.action." + windowActions[action[1]]);
       await run("workbench.action.files.newUntitledFile");
     } else if (windowActions[action])

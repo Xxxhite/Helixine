@@ -33,6 +33,8 @@ const commands: Record<string, string> = {
   undo: "u",
   redo: "U",
   file_picker: " f",
+  changed_file_picker: " g",
+  file_picker_in_current_directory: " F",
   buffer_picker: " b",
   global_search: " /",
   goto_definition: "gd",
@@ -69,8 +71,55 @@ const commands: Record<string, string> = {
   insert_at_line_end: "A",
   open_below: "o",
   open_above: "O",
+  earlier: "alt+u",
+  later: "alt+shift+u",
+  delete_word_backward: "ctrl+w",
+  delete_word_forward: "alt+d",
+  delete_char_backward: "ctrl+h",
+  delete_char_forward: "ctrl+d",
+  insert_newline: "ctrl+j",
   no_op: "",
 };
+export const options = {
+  smartCase: true,
+  wrap: true,
+  numbers: undefined as "relative" | "absolute" | undefined,
+  cursors: {} as Partial<Record<Mode, v.TextEditorCursorStyle>>,
+};
+const styles: Record<string, v.TextEditorCursorStyle> = {
+  block: v.TextEditorCursorStyle.Block,
+  bar: v.TextEditorCursorStyle.Line,
+  underline: v.TextEditorCursorStyle.Underline,
+};
+interface Config {
+  search?: { "smart-case"?: boolean; "wrap-around"?: boolean };
+  "line-number"?: string;
+  "cursor-shape"?: Partial<Record<Mode, string>>;
+}
+function setOptions(editor: Config = {}) {
+  options.smartCase = editor.search?.["smart-case"] !== false;
+  options.wrap = editor.search?.["wrap-around"] !== false;
+  const numbers = editor["line-number"];
+  options.numbers =
+    numbers === "relative" || numbers === "absolute" ? numbers : undefined;
+  options.cursors = {};
+  for (const mode of ["normal", "insert", "select"] as const) {
+    const shape = editor["cursor-shape"]?.[mode];
+    if (shape && Object.hasOwn(styles, shape))
+      options.cursors[mode] = styles[shape];
+  }
+}
+async function install(next: Map<string, string[]>) {
+  mappings = next;
+  const insertKeys = Array.from(next.keys())
+    .filter((k) => k.startsWith("insert.") && k.length === 8)
+    .map((k) => String(k.codePointAt(7)));
+  await v.commands.executeCommand(
+    "setContext",
+    "helixine.insertKeys",
+    "," + insertKeys.join(",") + ",",
+  );
+}
 let mappings = new Map<string, string[]>();
 let generation = 0;
 export function binding(mode: Mode, key: string) {
@@ -83,7 +132,8 @@ export async function reload() {
     .get<string>("configPath", "")
     .trim();
   if (!file) {
-    mappings.clear();
+    setOptions();
+    await install(new Map());
     return;
   }
   try {
@@ -93,42 +143,56 @@ export async function reload() {
     const data = parse(await readFile(path, "utf8"));
     const next = new Map<string, string[]>();
     const unknown = new Set<string>();
-    for (const mode of ["normal", "select"]) {
+    for (const mode of ["normal", "select", "insert"]) {
       const table = (
         data.keys as Record<string, Record<string, unknown>> | undefined
       )?.[mode];
-      for (const [name, value] of Object.entries(table ?? {})) {
-        const key =
-          name === "space"
-            ? " "
-            : name.replace(/^A-/, "alt+").replace(/^C-/, "ctrl+");
-        const values = Array.isArray(value) ? value : [value];
-        if (
-          !values.every(
-            (item) =>
-              typeof item === "string" &&
-              (Object.hasOwn(commands, item) ||
-                /^:(w|write|wa|write-all|fmt|format|config-reload)$/.test(
-                  item,
-                )),
-          )
-        ) {
-          unknown.add(name);
-          continue;
+      function collect(table: Record<string, unknown>, parent: string) {
+        for (const [name, value] of Object.entries(table)) {
+          const key =
+            name === "space"
+              ? " "
+              : name.replace(/^A-/, "alt+").replace(/^C-/, "ctrl+");
+          if (
+            value &&
+            typeof value === "object" &&
+            !Array.isArray(value) &&
+            mode !== "insert"
+          ) {
+            next.set(parent + key, ["prefix"]);
+            collect(value as Record<string, unknown>, parent + key + " ");
+            continue;
+          }
+          const values = Array.isArray(value) ? value : [value];
+          if (
+            !values.every(
+              (item) =>
+                typeof item === "string" &&
+                (Object.hasOwn(commands, item) ||
+                  /^:(w|write|wa|write-all|fmt|format|config-reload)$/.test(
+                    item,
+                  )),
+            )
+          ) {
+            unknown.add(name);
+            continue;
+          }
+          next.set(
+            parent + key,
+            values.flatMap((item) => {
+              const command = commands[item as string] ?? String(item);
+              return command === "escape" || /^(ctrl\+|alt\+|:)/.test(command)
+                ? [command]
+                : Array.from(command);
+            }),
+          );
         }
-        next.set(
-          mode + "." + key,
-          values.flatMap((item) => {
-            const command = commands[item as string] ?? String(item);
-            return command === "escape" || /^(ctrl\+|alt\+|:)/.test(command)
-              ? [command]
-              : Array.from(command);
-          }),
-        );
       }
+      collect(table ?? {}, mode + ".");
     }
     if (version !== generation) return;
-    mappings = next;
+    setOptions(data.editor as Config | undefined);
+    await install(next);
     if (unknown.size)
       v.window.showWarningMessage(
         "Helixine ignored unsupported mappings: " + [...unknown].join(", "),
