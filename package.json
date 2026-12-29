@@ -2,7 +2,7 @@
   "name": "helixine",
   "displayName": "Helixine — Helix for VS Code",
   "publisher": "Xxxhite",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Selection-first modal editing for VS Code",
   "engines": {
     "vscode": "^1.95.0"
@@ -161,6 +161,14 @@
       }
     },
     "commands": [
+      {
+        "command": "helixine.enableOverlay",
+        "title": "Helixine: Enable Experimental Overlay"
+      },
+      {
+        "command": "helixine.removeOverlay",
+        "title": "Helixine: Remove Experimental Overlay"
+      },
       {
         "command": "helixine.command",
         "title": "Helixine: Command Line"

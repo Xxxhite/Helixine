@@ -1,3 +1,4 @@
+import { registerOverlay } from "./overlay";
 import { ModeDisplay } from "./display";
 import { vertical, resetColumn } from "./vertical";
 import { beginInsert, checkpoint, travel, undo } from "./timeline";
@@ -135,6 +136,7 @@ async function change(
   ]);
 }
 export async function activate(context: v.ExtensionContext) {
+  await registerOverlay(context, (enabled) => display.setOverlay(enabled));
   loadCommands(context.workspaceState);
   loadSearch(context.workspaceState);
   await reload();

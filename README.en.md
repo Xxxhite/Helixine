@@ -57,6 +57,14 @@ Alt+U (unshifted) and Alt+Shift+U visit earlier and later edits. Try `:earlier 2
 
 In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter selections, Alt+| to send input, ! or Alt+! to insert output, and $ to keep successful matches. Commands run with your user permissions. Undo cannot reverse external side effects. Multiple selections require confirmation. Each command has a 10-second timeout and a 1 MiB output limit per stream.
 
+## Experimental overlay
+
+Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Run **Helixine: Enable Experimental Overlay**, confirm the change and reload the window. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
+
+This command backs up the shared `workbench.desktop.main.css` in extension global storage and adds a CSS block to the installation. It can trigger an integrity warning. Tested on Windows with VS Code 1.151.1. Internal layout changes, themes or updates may affect positioning or remove the patch. Helixine never reinstalls it automatically.
+
+Before disabling or uninstalling, run **Helixine: Remove Experimental Overlay** and reload all affected windows. This removes only the Helixine block. Hiding hints does not remove the patch.
+
 ## Settings
 
 - **helixine.smartLineNumbers** switches to absolute numbers in Insert.

@@ -132,9 +132,17 @@ export class ModeDisplay {
   private keys?: v.StatusBarItem;
   private keysVisible = false;
   private hintBar?: v.StatusBarItem;
+  private overlayBar?: v.StatusBarItem;
+  private overlayEnabled = false;
+
   private decoration?: v.TextEditorDecorationType;
   private timer?: ReturnType<typeof setTimeout>;
   private pending?: { editor: v.TextEditor; lines: string[]; position: string };
+
+  setOverlay(enabled: boolean) {
+    this.hideHints();
+    this.overlayEnabled = enabled;
+  }
 
   update(
     mode: Mode,
@@ -241,6 +249,22 @@ export class ModeDisplay {
     if (!this.pending) return;
     const { editor, lines, position } = this.pending;
     if (editor !== v.window.activeTextEditor) return this.hideHints();
+    if (this.overlayEnabled && position === "bottomRight") {
+      this.overlayBar ??= statusItem(
+        undefined,
+        "overlay",
+        "Overlay Hints",
+        "right",
+        10001,
+      );
+      this.overlayBar.accessibilityInformation = {
+        label: lines.join("\n"),
+      };
+      this.overlayBar.text = lines[0] + " · " + lines[1];
+      this.overlayBar.tooltip = lines.join("\n");
+      this.overlayBar.show();
+      return;
+    }
     if (
       position !== "statusBar" &&
       this.draw(editor, lines, position === "cursor")
@@ -359,6 +383,7 @@ export class ModeDisplay {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.pending = undefined;
+    this.overlayBar?.hide();
     this.decoration?.dispose();
     this.decoration = undefined;
     this.hintBar?.hide();
@@ -369,5 +394,6 @@ export class ModeDisplay {
     this.modeItem?.dispose();
     this.keys?.dispose();
     this.hintBar?.dispose();
+    this.overlayBar?.dispose();
   }
 }
