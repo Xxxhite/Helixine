@@ -144,7 +144,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "Xxxhite",
-  version: "1.1.0",
+  version: "1.1.1",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -205,7 +205,7 @@ const manifest = {
           enum: ["bottomRight", "cursor", "statusBar", "off"],
           default: "bottomRight",
           description:
-            "Where to show prefix hints. Editor hints fall back to the status bar when space is limited.",
+            "Where to show prefix hints. Short files use compact hints. Very long generated lines may trigger a status bar summary.",
         },
         "helixine.hints.delay": {
           type: "integer",

@@ -91,6 +91,23 @@ const hints: Record<string, string[]> = {
 };
 hints.Z = ["Sticky view", ...hints.z.slice(1), "Esc Exit"];
 
+function compactHints(lines: string[], available: number, width: number) {
+  const rows: string[] = [];
+  let next = 1;
+  while (next < lines.length && rows.length < available) {
+    let row = lines[next++].replace(/ +/g, " ");
+    while (next < lines.length) {
+      const candidate = row + " · " + lines[next].replace(/ +/g, " ");
+      if (candidate.length > width) break;
+      row = candidate;
+      next++;
+    }
+    rows.push(row);
+  }
+  if (next < lines.length) rows[rows.length - 1] += " …";
+  return rows;
+}
+
 function statusItem(
   item: v.StatusBarItem | undefined,
   id: string,
@@ -250,67 +267,83 @@ export class ModeDisplay {
   }
 
   private draw(editor: v.TextEditor, lines: string[], nearCursor: boolean) {
-    const visible = editor.visibleRanges;
     const cursor = editor.selection.active;
+    const visible = editor.visibleRanges;
     const area = nearCursor
       ? visible.find((range) => range.contains(cursor))
       : visible.at(-1);
-    if (!area || v.window.visibleTextEditors.length > 1) return false;
-    const last = area.end.line - 1;
-    const first = area.start.line + 1;
-    let start = last - lines.length + 1;
-    if (nearCursor) {
-      start = cursor.line + 1;
-      if (start + lines.length - 1 > last) start = cursor.line - lines.length;
-    }
-    if (start < first) return false;
+    if (!area) return false;
     const doc = editor.document;
+    const first = area.start.line;
+    // The last visible line can be partially hidden behind the scrollbar.
+    const last =
+      area.end.line > first && area.end.line < doc.lineCount - 1
+        ? area.end.line - 1
+        : area.end.line;
+    const groups = new Set(v.window.visibleTextEditors.map((e) => e.viewColumn))
+      .size;
+    const settings = v.workspace.getConfiguration("editor", doc);
+    const wrap = settings.get<string>("wordWrap", "off");
     const tabSize = Number(editor.options.tabSize) || 4;
-    const width = Math.max(...lines.map((line) => line.length)) + 4;
-    // Scan a few rows above the bottom if a long line blocks the menu.
-    const limit = nearCursor ? start : Math.max(first, start - 5);
-    const rows: v.TextLine[] = [];
-    for (
-      let i = start + lines.length - 1;
-      i >= limit && rows.length < lines.length;
-      i--
-    ) {
-      const row = doc.lineAt(i);
-      if (row.text.length > 44) rows.length = 0;
-      else rows.unshift(row);
+    // Wrapped line ends have no public visual column. Prefer shorter rows
+    // and keep the longest contiguous block so the menu stays together.
+    const maxColumn =
+      wrap === "off"
+        ? 4096
+        : Math.min(
+            groups > 1 ? 32 : 64,
+            wrap === "on"
+              ? Infinity
+              : settings.get<number>("wordWrapColumn", 80),
+          );
+    const below = nearCursor && cursor.line + lines.length <= last;
+    const bottom =
+      nearCursor && !below && cursor.line - lines.length >= first
+        ? cursor.line - 1
+        : last;
+    const top = below ? cursor.line + 1 : first;
+    let rows: { row: v.TextLine; end: number }[] = [];
+    let block: typeof rows = [];
+    for (let n = 0; n <= bottom - top && rows.length < lines.length; n++) {
+      const row = doc.lineAt(below ? top + n : bottom - n);
+      const end =
+        row.range.end.character > 4096
+          ? Infinity
+          : displayColumn(row.text, row.text.length, tabSize);
+      if (end > maxColumn) {
+        block = [];
+        continue;
+      }
+      block.push({ row, end });
+      if (block.length > rows.length) rows = block;
     }
-    if (rows.length !== lines.length) return false;
-    const ends = rows.map((row) =>
-      displayColumn(row.text, row.text.length, tabSize),
-    );
-    const target = Math.max(...ends) + 2;
-    if (target > 46) return false;
-    const column = nearCursor
-      ? Math.max(target, Math.min(cursor.character, 46))
-      : target;
-    const items = rows.map((row, i) => {
-      // The API exposes visible lines but no editor width. Leave room for
-      // sidebars and the minimap, and never place the hint over source text.
-      const gap = column - ends[i];
-      const margin = nearCursor
-        ? `${gap}ch`
-        : `max(${gap}ch, calc(55vw - ${width + ends[i]}ch))`;
+    if (!below) rows.reverse();
+    if (!rows.length) return false;
+    const compact = rows.length < lines.length;
+    const menu = compact
+      ? compactHints(lines, rows.length, groups > 1 ? 28 : 42)
+      : lines;
+    const width = Math.max(...menu.map((line) => line.length)) + 4;
+    const offset = nearCursor || !compact ? 0 : rows.length - menu.length;
+    const right = groups > 1 ? Math.floor(48 / groups) : 55;
+    const left = nearCursor
+      ? `${Math.min(groups > 1 ? 6 : 36, cursor.character + 2)}ch`
+      : `max(2ch, calc(${right}vw - ${width}ch))`;
+    const items = menu.map((label, i) => {
+      const { row, end } = rows[offset + i];
+      // Offset from the line end, then compensate for the entire attachment
+      // so long lines and the horizontal scroll extent retain their width.
+      const margin = `calc(${left} - ${end}ch)`;
       return {
         range: new v.Range(row.range.end, row.range.end),
         renderOptions: {
           after: {
-            contentText: ("  " + lines[i]).replaceAll(" ", "\u00a0"),
+            contentText: ("  " + label).replaceAll(" ", "\u00a0"),
             width: width + "ch",
-            margin: "0 0 0 " + margin,
-            backgroundColor: new v.ThemeColor(
-              i
-                ? "editorWidget.background"
-                : "editorSuggestWidget.selectedBackground",
-            ),
+            margin: `0 calc(${end - width}ch - ${left}) 0 ${margin}`,
+            backgroundColor: new v.ThemeColor("editorWidget.background"),
             color: new v.ThemeColor(
-              i
-                ? "editorWidget.foreground"
-                : "editorSuggestWidget.selectedForeground",
+              i || compact ? "editorWidget.foreground" : "textLink.foreground",
             ),
           },
         },

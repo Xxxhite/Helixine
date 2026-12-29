@@ -64,7 +64,7 @@ In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter sele
 - **helixine.keySequence.enabled**, **alignment** and **priority** control the separate pending keys indicator on the right.
 - **helixine.hints.enabled** controls prefix hints. Existing **helixine.prefixHints** settings still apply until you set the new option.
 - **helixine.hints.delay** defaults to 300 ms. Pause after g, m, Space or Ctrl+W to see commands. Press Esc to cancel.
-- **helixine.hints.position** accepts `bottomRight` (default), `cursor`, `statusBar` and `off`. Editor hints use space after visible lines, so placement varies with window width and wrapping. Splits and limited space trigger a status bar summary. Hover for the full list.
+- **helixine.hints.position** accepts `bottomRight` (default), `cursor`, `statusBar` and `off`. Hints temporarily overlay code in the active editor, including split views. Short files use compact hints near the last visible line. Placement varies with wrapping, horizontal scrolling and window width. When wrapping is enabled, hints prefer short rows. If no suitable lines are visible, hints appear in the status bar. Hover for the full list.
 - **helixine.configPath** optionally loads common Normal, Select and Insert mappings, cursor shapes, line numbers and search options from a local TOML file. Run **Helixine: Reload Config** after editing it.
 - **helixine.ime.weasel.enabled** enables Windows Weasel input switching. It requires left Shift to toggle English input and is off by default.
 
