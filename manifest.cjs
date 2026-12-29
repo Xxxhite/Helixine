@@ -124,11 +124,27 @@ bindings.push({
   command: "helixine.searchRegister",
   when: "helixine.searchPrompt && inQuickOpen",
 });
+function modeSettings(mode, color) {
+  return {
+    [`helixine.statusBar.${mode}Name`]: {
+      type: "string",
+      default: "",
+      description: `Custom label for ${mode} mode. Leave empty to use the full or abbreviated name.`,
+    },
+    [`helixine.statusBar.${mode}Color`]: {
+      type: "string",
+      format: "color",
+      default: color,
+      description: `Text color for ${mode} mode.`,
+    },
+  };
+}
+
 const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
-  publisher: "xxxhite",
-  version: "1.0.0",
+  publisher: "Xxxhite",
+  version: "1.0.1",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -156,6 +172,25 @@ const manifest = {
           description:
             "Absolute path to a Helix TOML file. Supports common keys.normal, keys.select and keys.insert mappings.",
         },
+        "helixine.statusBar.priority": {
+          type: "integer",
+          default: 100000,
+          description: "Higher values move the mode indicator farther left.",
+        },
+        "helixine.statusBar.showFullMode": {
+          type: "boolean",
+          default: true,
+          description:
+            "Show NORMAL, INSERT and SELECT instead of NOR, INS and SEL.",
+        },
+        "helixine.statusBar.colored": {
+          type: "boolean",
+          default: true,
+          description: "Color the mode label by editing mode.",
+        },
+        ...modeSettings("normal", "#89B4FA"),
+        ...modeSettings("insert", "#A6E3A1"),
+        ...modeSettings("select", "#CBA6F7"),
         "helixine.prefixHints": {
           type: "boolean",
           default: true,

@@ -1,6 +1,6 @@
 # Helixine
 
-VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.0。试用前先在当前配置中禁用其他模态编辑插件。
+VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.1。试用前先在当前配置中禁用其他模态编辑插件。
 
 **从 0.1.2 升级请注意**　普通或选择模式下，`Alt+d` 现在会删除选区并保留原寄存器。要添加下一个匹配项，用 VS Code 的 `Ctrl+d` 会触发本插件的半页移动，请改用 `s` 在选区内批量选择，或给 VS Code 的 `editor.action.addSelectionToNextFindMatch` 单独绑键。
 
@@ -8,7 +8,7 @@ VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.0。试用前�
 
 ## 开始编辑
 
-打开普通文本文件，左下角显示 NOR。按 i 输入，Esc 回到普通模式。按 v 扩展选区，再按 v 保留选区返回。输入模式使用绝对行号，另外两种模式使用相对行号，可在设置里关闭 helixine.smartLineNumbers。
+打开普通文本文件，左下角显示 NORMAL。按 i 输入，Esc 回到普通模式。按 v 扩展选区，再按 v 保留选区返回。输入模式使用绝对行号，另外两种模式使用相对行号，可在设置里关闭 helixine.smartLineNumbers。
 
 | 按键 | 操作 |
 | --- | --- |
@@ -33,7 +33,19 @@ VS Code 上的 Helix 风格编辑器扩展。当前版本为 1.0.0。试用前�
 
 ## 三种模式
 
-状态栏显示 NOR、INS、SEL。普通模式使用方块光标，插入模式使用竖线，选择模式使用下划线。Esc 取消正在输入的前缀或退出当前模式，普通模式下保留已有选区。用分号收起选区，英文逗号只保留主选区。
+状态栏默认显示蓝色 NORMAL、绿色 INSERT、紫色 SELECT。打开 VS Code 设置，搜索 `helixine.statusBar`，可分别调整名称和文字颜色。修改立即生效，光标沿用主题颜色。自定义名称优先于缩写设置。
+
+```json
+{
+  "helixine.statusBar.normalName": "NORMAL",
+  "helixine.statusBar.normalColor": "#89B4FA",
+  "helixine.statusBar.insertName": "INSERT",
+  "helixine.statusBar.insertColor": "#A6E3A1",
+  "helixine.statusBar.selectName": "SELECT",
+  "helixine.statusBar.selectColor": "#CBA6F7"
+}
+```
+普通模式使用方块光标，插入模式使用竖线，选择模式使用下划线。Esc 取消正在输入的前缀或退出当前模式，普通模式下保留已有选区。用分号收起选区，英文逗号只保留主选区。
 
 | 插入模式 | 操作 |
 | --- | --- |

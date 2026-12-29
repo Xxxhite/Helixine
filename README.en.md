@@ -2,7 +2,9 @@
 
 Lightweight, selection-first editing for Visual Studio Code. Disable other modal editing extensions in the same profile before using Helixine.
 
-The status bar shows **NOR** (Normal), **INS** (Insert), or **SEL** (Select). Press **i** to type, **Esc** to return to Normal, and **v** to extend a selection.
+The status bar shows **NORMAL**, **INSERT**, or **SELECT**. Press **i** to type, **Esc** to return to Normal, and **v** to extend a selection.
+
+Search Settings for `helixine.statusBar` to change each mode label and text color. For example, set `helixine.statusBar.selectName` to `VISUAL` and `helixine.statusBar.selectColor` to `#FF9966`. Changes take effect immediately. Custom names override abbreviations. The cursor keeps its theme color.
 
 **Save with Esc, :w, Enter.** Ctrl+S saves a jump in Normal and creates an undo checkpoint in Insert. Ctrl+W opens window commands in Normal and deletes the previous word in Insert.
 

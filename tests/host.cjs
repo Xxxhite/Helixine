@@ -36,7 +36,7 @@ exports.run = async () => {
     await close();
   }
   try {
-    await v.extensions.getExtension("xxxhite.helixine").activate();
+    await v.extensions.getExtension("Xxxhite.helixine").activate();
     await check("surround", "foo bar", async () => {
       await keys("m", "i", "w", "m", "s", "(");
       assert.equal(text(), "(foo) bar");
@@ -129,7 +129,7 @@ exports.run = async () => {
     await check("selection filters and split", "a,,b", async () => {
       const { find } = require(
         require("node:path").join(
-          v.extensions.getExtension("xxxhite.helixine").extensionPath,
+          v.extensions.getExtension("Xxxhite.helixine").extensionPath,
           "out",
           "search",
         ),
@@ -306,7 +306,7 @@ exports.run = async () => {
       await wait(120);
       assert.equal(v.window.activeTextEditor.document, editor.document);
       editor = v.window.activeTextEditor;
-      const extension = v.extensions.getExtension("xxxhite.helixine");
+      const extension = v.extensions.getExtension("Xxxhite.helixine");
       const shell = path.join(extension.extensionPath, "out", "shell.js");
       // Windows can load the same module twice under different drive letter casing.
       const loaded = Object.keys(require.cache).find((file) =>

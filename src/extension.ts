@@ -72,15 +72,36 @@ const labels = new WordLabels();
 let lastMotion: string[] = [];
 const run = (command: string) => v.commands.executeCommand(command);
 function showMode() {
+  const config = v.workspace.getConfiguration("helixine");
+  const priority = config.get<number>("statusBar.priority", 100000);
+  if (!status || status.priority !== priority) {
+    status?.dispose();
+    status = v.window.createStatusBarItem(
+      "helixine.mode",
+      v.StatusBarAlignment.Left,
+      priority,
+    );
+    status.name = "Helixine Mode";
+  }
+  const title = mode.toUpperCase();
+  const customName = config
+    .get<string>("statusBar." + mode + "Name", "")
+    .trim();
+  const label =
+    customName ||
+    (config.get("statusBar.showFullMode", true) ? title : title.slice(0, 3));
+  const color = config.get<string>("statusBar." + mode + "Color");
+  status.tooltip = "Helixine · " + title;
+  status.color = config.get("statusBar.colored", true) ? color : undefined;
   status.text =
-    mode.slice(0, 3).toUpperCase() +
+    label +
     " " +
     count +
     customPrefix +
     prefix.replace(" ", "Space ").replace("ctrl+", "C-") +
     history.label +
     (registerName ? ' "' + registerName : "") +
-    (prefix && v.workspace.getConfiguration("helixine").get("prefixHints", true)
+    (prefix && config.get("prefixHints", true)
       ? "  " + (hints[prefix] ?? "")
       : "");
   status.show();
@@ -160,11 +181,8 @@ export async function activate(context: v.ExtensionContext) {
   await reload();
   weasel = new WeaselInput(context, () => mode);
   weasel.configure();
-  status = v.window.createStatusBarItem(v.StatusBarAlignment.Left, 10000);
-  status.name = "Helixine Mode";
-  status.tooltip = "Helixine";
   context.subscriptions.push(
-    status,
+    { dispose: () => status?.dispose() },
     labels,
     v.workspace.onDidChangeTextDocument((event) => history.track(event)),
     v.commands.registerCommand("helixine.reload", async () => {
