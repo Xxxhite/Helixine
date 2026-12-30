@@ -61,10 +61,8 @@ Standard hints work out of the box. The optional [experimental overlay](docs/gui
 
 Helixine uses VS Code’s editor, windows and language services. Text objects rely on words and delimiters. Syntax tree selections are unavailable. Searches use JavaScript regular expressions, and only a subset of Helix configuration is supported. See the [user guide](docs/guide.en.md) for details.
 
-## Feedback and license
+---
 
-When [reporting an issue](https://github.com/Xxxhite/Helixine/issues), please include your OS, VS Code version, a short sample of text and the keys that reproduce the problem.
+OpenAI Codex (AI) wrote most of the code, tests and documentation.
 
-**AI disclosure** — Xxxhite defined the requirements, made design decisions and provided hands-on feedback. OpenAI Codex, an AI coding agent, produced most of the code, tests and documentation.
-
-[MIT](LICENSE) © Xxxhite. The bundled smol-toml library retains its BSD-3-Clause license in `out/NOTICE.txt`.
+[Report an issue](https://github.com/Xxxhite/Helixine/issues) · [MIT](LICENSE) © Xxxhite

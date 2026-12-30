@@ -61,10 +61,8 @@ Helixine 是一款轻量的模态编辑扩展。它沿用 Helix 的操作顺序�
 
 Helixine 使用 VS Code 的编辑器、窗口和语言服务。文本对象按单词和分隔符匹配，不支持语法树选择。正则表达式采用 JavaScript 语法，Helix 配置仅部分兼容。更多细节见[使用指南](docs/guide.md)。
 
-## 反馈与许可
+---
 
-遇到问题时，欢迎[提交 Issue](https://github.com/Xxxhite/Helixine/issues)。请附上 VS Code 版本、操作系统、能复现问题的文本和按键顺序。
+本项目主要由 OpenAI Codex（AI）开发。
 
-**AI 开发声明**　Xxxhite 负责需求、设计取舍和实际使用反馈。主要代码、测试及文档由 OpenAI Codex（AI）完成。
-
-[MIT](LICENSE) © Xxxhite。随扩展分发的 smol-toml 使用 BSD-3-Clause 许可证，详见安装包中的 `out/NOTICE.txt`。
+[问题反馈](https://github.com/Xxxhite/Helixine/issues) · [MIT](LICENSE) © Xxxhite
