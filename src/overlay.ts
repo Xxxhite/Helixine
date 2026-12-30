@@ -149,24 +149,6 @@ export async function registerOverlay(
   activate: (enabled: boolean) => void,
 ) {
   const key = "overlayStylesheet";
-  const saved = context.globalState.get<string>(key);
-  if (saved) {
-    try {
-      const text = await readFile(stylesheet, "utf8");
-      if (withoutOverlay(text) !== text) {
-        activate(true);
-      } else {
-        await context.globalState.update(key, undefined);
-        void v.window.showInformationMessage(
-          "Helixine: Overlay styles are missing. Using standard hints. Run Helixine: Enable Experimental Overlay to restore them.",
-        );
-      }
-    } catch (error) {
-      void v.window.showWarningMessage(
-        "Helixine: Using standard hints. " + String(error),
-      );
-    }
-  }
   let busy = false;
   async function change(enable: boolean) {
     if (busy) return;
@@ -198,4 +180,23 @@ export async function registerOverlay(
     v.commands.registerCommand("helixine.enableOverlay", () => change(true)),
     v.commands.registerCommand("helixine.removeOverlay", () => change(false)),
   );
+  const saved = context.globalState.get<string>(key);
+  if (saved) {
+    try {
+      const text = await readFile(stylesheet, "utf8");
+      if (busy || context.globalState.get(key) !== saved) return;
+      if (withoutOverlay(text) !== text) {
+        activate(true);
+      } else {
+        await context.globalState.update(key, undefined);
+        void v.window.showInformationMessage(
+          "Helixine: Overlay styles are missing. Using standard hints. Run Helixine: Enable Experimental Overlay to restore them.",
+        );
+      }
+    } catch (error) {
+      void v.window.showWarningMessage(
+        "Helixine: Using standard hints. " + String(error),
+      );
+    }
+  }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3
+
+- Activate Helixine at VS Code startup so Normal mode and its keybindings are available earlier.
+- Load custom mappings and check optional overlay styles without delaying the mode indicator.
+
 ## 1.2.2
 
 - Preserve cancelled prefixes and word jump labels during macro playback.

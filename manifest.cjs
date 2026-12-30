@@ -146,11 +146,11 @@ const manifest = {
   publisher: "Xxxhite",
   license: "MIT",
   repository: { type: "git", url: "https://github.com/Xxxhite/Helixine.git" },
-  version: "1.2.2",
+  version: "1.2.3",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
-  activationEvents: ["onStartupFinished"],
+  activationEvents: ["*"],
   extensionKind: ["ui"],
   main: "./out/extension.js",
   scripts: {

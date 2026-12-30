@@ -136,12 +136,7 @@ async function change(
   ]);
 }
 export async function activate(context: v.ExtensionContext) {
-  await registerOverlay(context, (enabled) => display.setOverlay(enabled));
-  loadCommands(context.workspaceState);
-  loadSearch(context.workspaceState);
-  await reload();
   weasel = new WeaselInput(context, () => mode);
-  weasel.configure();
   context.subscriptions.push(
     display,
     v.window.onDidChangeTextEditorVisibleRanges((event) =>
@@ -227,7 +222,23 @@ export async function activate(context: v.ExtensionContext) {
       return queue;
     }),
   );
-  await change("normal");
+  // Enable keybindings before waiting for optional configuration or UI files.
+  const ready = v.commands.executeCommand("setContext", "helixine.mode", mode);
+  refresh();
+  loadCommands(context.workspaceState);
+  loadSearch(context.workspaceState);
+  weasel.configure();
+  // Preserve custom mappings even when the first key arrives during TOML loading.
+  queue = reload()
+    .then(refresh)
+    .catch((error) => {
+      console.warn("Helixine: startup configuration failed", error);
+    });
+  void registerOverlay(context, (enabled) => {
+    display.setOverlay(enabled);
+    if (prefix) showMode();
+  });
+  await ready;
 }
 
 const movementKeys: Record<string, string> = {
