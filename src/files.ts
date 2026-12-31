@@ -1,3 +1,4 @@
+import { chooseFiles, openPicked } from "./picker";
 import * as v from "vscode";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
@@ -83,6 +84,7 @@ export async function pickFile(doc: v.TextDocument) {
     const items = entries
       .map(([name, type]) => ({
         label: name,
+        uri: v.Uri.file(resolve(path, name)),
         directory: !!(type & v.FileType.Directory),
         iconPath: new v.ThemeIcon(
           type & v.FileType.Directory ? "folder" : "file",
@@ -95,14 +97,15 @@ export async function pickFile(doc: v.TextDocument) {
       );
     items.unshift({
       label: "..",
+      uri: v.Uri.file(dirname(path)),
       directory: true,
       iconPath: new v.ThemeIcon("arrow-up"),
     });
-    const item = await v.window.showQuickPick(items, { title: path });
+    const picked = await chooseFiles(path, items);
+    const item = picked.items[0];
     if (!item) return;
-    path = resolve(path, item.label);
-    if (!item.directory)
-      return v.window.showTextDocument(v.Uri.file(path), { preview: false });
+    if (!item.directory) return openPicked(picked);
+    path = item.uri.fsPath;
   }
 }
 
@@ -137,16 +140,15 @@ export async function changedFiles() {
     v.window.setStatusBarMessage("No changed files", 2000);
     return;
   }
-  const pick = await v.window.showQuickPick(
+  const pick = await chooseFiles(
+    "Changed files",
     [...items.values()].map((uri) => ({
       label: v.workspace.asRelativePath(uri),
       uri,
     })),
-    { title: "Changed files" },
   );
-  if (!pick) return;
   try {
-    await v.window.showTextDocument(pick.uri, { preview: false });
+    await openPicked(pick);
   } catch {
     await v.commands.executeCommand("workbench.view.scm");
   }
@@ -261,9 +263,5 @@ export async function pickBuffer() {
       ];
     }),
   );
-  return v.window.showQuickPick(items, {
-    title: "Buffers",
-    matchOnDetail: true,
-    matchOnDescription: true,
-  });
+  return chooseFiles("Buffers", items);
 }

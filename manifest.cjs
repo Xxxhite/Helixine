@@ -124,6 +124,32 @@ bindings.push({
   command: "helixine.searchRegister",
   when: "helixine.searchPrompt && inQuickOpen",
 });
+for (const [key, args] of Object.entries({
+  "ctrl+v": "right",
+  "ctrl+s": "below",
+  "ctrl+t": "preview",
+  "alt+enter": "background",
+  "ctrl+c": "cancel",
+})) {
+  bindings.push({
+    key,
+    command: "helixine.picker",
+    args,
+    when: "helixine.picker && inQuickOpen",
+  });
+}
+for (const [key, direction] of Object.entries({
+  "ctrl+p": "Previous",
+  "shift+tab": "Previous",
+  "ctrl+n": "Next",
+  tab: "Next",
+})) {
+  bindings.push({
+    key,
+    command: "workbench.action.quickOpenSelect" + direction,
+    when: "helixine.picker && inQuickOpen",
+  });
+}
 function modeSettings(mode, color) {
   return {
     [`helixine.statusBar.${mode}Name`]: {

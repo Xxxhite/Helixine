@@ -6,6 +6,7 @@ import {
   selectedFiles,
   pickBuffer,
 } from "./files";
+import { openPicked, workspaceFiles } from "./picker";
 import * as v from "vscode";
 const run = (command: string, ...args: unknown[]) =>
   v.commands.executeCommand(command, ...args);
@@ -25,7 +26,7 @@ const commands: Record<string, string> = {
   " E": "workbench.files.action.showActiveFileInExplorer",
   " S": "workbench.action.showAllSymbols",
   " D": "workbench.actions.view.problems",
-  " f": "workbench.action.quickOpen",
+
   " s": "workbench.action.gotoSymbol",
   " /": "workbench.action.findInFiles",
   " ?": "workbench.action.showCommands",
@@ -36,6 +37,11 @@ const commands: Record<string, string> = {
 let lastPicker = "";
 const windowActions: Record<string, string> = {
   w: "focusNextGroup",
+  W: "focusPreviousGroup",
+  "=": "evenEditorWidths",
+  m: "toggleMaximizeEditorGroup",
+  "+": "increaseViewSize",
+  "-": "decreaseViewSize",
   v: "splitEditorRight",
   s: "splitEditorDown",
   q: "closeActiveEditor",
@@ -197,14 +203,12 @@ export async function navigate(
     for (const target of targets) await showTarget(target, split);
   } else if (key === " b") {
     const tab = await pickBuffer();
-    if (tab && editor === v.window.activeTextEditor) {
+    if (tab.items.length) {
       remember(editor);
-      await v.window.showTextDocument(tab.uri, {
-        viewColumn: tab.column,
-        preview: false,
-      });
+      await openPicked(tab);
     }
-  } else if (key === " F") await pickFile(doc);
+  } else if (key === " f") await workspaceFiles();
+  else if (key === " F") await pickFile(doc);
   else if (key === " g") await changedFiles();
   else if (["ctrl+s", "ctrl+o", "ctrl+i", " j"].includes(key))
     await jump(editor, key, count);
@@ -222,6 +226,18 @@ export async function navigate(
     } else if (action === "nv" || action === "ns") {
       await newGroup(action === "nv" ? "vsplit" : "hsplit");
       await run("workbench.action.files.newUntitledFile");
+    } else if (
+      ["h", "l", "j", "k"].includes(action) &&
+      v.window.tabGroups.all.length === 2
+    ) {
+      const layout = await v.commands.executeCommand<{ orientation: number }>(
+        "vscode.getEditorLayout",
+      );
+      const axis = action === "h" || action === "l" ? 0 : 1;
+      if (layout?.orientation === axis) {
+        const target = action === "h" || action === "k" ? "First" : "Second";
+        await run("workbench.action.focus" + target + "EditorGroup");
+      } else await run("workbench.action." + windowActions[action]);
     } else if (windowActions[action])
       await run("workbench.action." + windowActions[action]);
   } else if ([" d", "[D", "]D", "[d", "]d"].includes(key)) {

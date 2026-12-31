@@ -1178,6 +1178,56 @@
         "key": "ctrl+r",
         "command": "helixine.searchRegister",
         "when": "helixine.searchPrompt && inQuickOpen"
+      },
+      {
+        "key": "ctrl+v",
+        "command": "helixine.picker",
+        "args": "right",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "ctrl+s",
+        "command": "helixine.picker",
+        "args": "below",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "ctrl+t",
+        "command": "helixine.picker",
+        "args": "preview",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "alt+enter",
+        "command": "helixine.picker",
+        "args": "background",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "ctrl+c",
+        "command": "helixine.picker",
+        "args": "cancel",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "ctrl+p",
+        "command": "workbench.action.quickOpenSelectPrevious",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "shift+tab",
+        "command": "workbench.action.quickOpenSelectPrevious",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "ctrl+n",
+        "command": "workbench.action.quickOpenSelectNext",
+        "when": "helixine.picker && inQuickOpen"
+      },
+      {
+        "key": "tab",
+        "command": "workbench.action.quickOpenSelectNext",
+        "when": "helixine.picker && inQuickOpen"
       }
     ]
   }
