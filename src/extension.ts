@@ -263,7 +263,12 @@ export async function activate(context: v.ExtensionContext) {
             for (const part of mapping ?? [key]) {
               if (editor !== v.window.activeTextEditor) break;
               if (mode !== "insert" || part === "ctrl+s") checkpoint(editor);
-              if (mode === "insert" && part.startsWith(":")) {
+              if (
+                mode === "insert" &&
+                !prefix &&
+                part.length > 1 &&
+                part.startsWith(":")
+              ) {
                 await commandLine(editor, commands, part.slice(1));
               } else await handle(editor, part);
               if (mode !== "insert" && editor === v.window.activeTextEditor)
