@@ -1,3 +1,4 @@
+import { parseArguments, variables } from "./arguments";
 import { plan } from "./objects";
 import { remember } from "./navigation";
 import { travel } from "./timeline";
@@ -53,15 +54,15 @@ const definitions = [
   ["config-open", "Open configuration"],
   [
     "set-option set",
-    "Set line numbers for this window",
+    "Set an editor option",
     "line-number relative / absolute / smart",
   ],
   [
     "toggle-option toggle",
-    "Toggle line numbers",
+    "Cycle an editor option",
     "line-number relative absolute",
   ],
-  ["get-option get", "Show line number mode", "line-number"],
+  ["get-option get", "Show an editor option", "line-number"],
   ["clear-register", "Clear text registers", "register"],
   ["pwd show-directory", "Show current directory"],
   ["help", "List commands"],
@@ -92,6 +93,17 @@ const run = (command: string, ...args: unknown[]) =>
   v.commands.executeCommand(command, ...args);
 type Item = v.QuickPickItem & { value: string };
 
+const optionValues: Record<string, string[]> = {
+  "line-number": ["relative", "absolute", "smart"],
+  "search.smart-case": ["true", "false"],
+  "search.wrap-around": ["true", "false"],
+  ...Object.fromEntries(
+    ["normal", "select", "insert"].map((mode) => [
+      "cursor-shape." + mode,
+      ["block", "bar", "underline"],
+    ]),
+  ),
+};
 function prompt(root?: string): Promise<string | undefined> {
   const box = v.window.createQuickPick<Item>();
   box.title = ":";
@@ -125,6 +137,38 @@ function prompt(root?: string): Promise<string | undefined> {
       items[0].description = [def.description, def.usage]
         .filter(Boolean)
         .join("   ");
+    if (def && /\s/.test(raw)) {
+      const fields = raw.trimStart().split(/\s+/);
+      const partial = fields.pop()!;
+      const base = raw.slice(0, raw.length - partial.length);
+      const suggest = (values: string[]) => {
+        for (const value of values)
+          if (value.startsWith(partial) && !fields.slice(1).includes(value))
+            items.push({ label: value, value: base + value, alwaysShow: true });
+      };
+      if (partial.startsWith("%"))
+        suggest(variables.map((k) => "%{" + k + "}"));
+      else if (def.name.endsWith("-option")) {
+        if (fields.length === 1) suggest(Object.keys(optionValues));
+        else if (
+          Object.hasOwn(optionValues, fields[1]) &&
+          def.name !== "get-option"
+        )
+          suggest(optionValues[fields[1]]);
+      } else if (def.name === "sort")
+        suggest(["-i", "-r", "--reverse", "--insensitive"]);
+      else if (def.name === "line-ending") suggest(["lf", "crlf"]);
+      else if (def.name === "indent-style")
+        suggest(["t", "1", "2", "3", "4", "5", "6", "7", "8"]);
+      else if (def.name === "set-language")
+        void v.languages.getLanguages().then((ids) => {
+          if (id === generation) {
+            suggest(ids);
+            box.items = items.slice();
+            box.activeItems = items.slice(0, 1);
+          }
+        });
+    }
     box.items = items;
     box.activeItems = items.slice(0, 1);
     if (
@@ -176,6 +220,14 @@ function prompt(root?: string): Promise<string | undefined> {
         box.value = selected + " ";
         return;
       }
+      if (
+        selected &&
+        selected !== box.value.trim() &&
+        /^(?:set|toggle)(?:-option)?\s+\S+$/.test(selected)
+      ) {
+        box.value = selected + " ";
+        return;
+      }
       if (!command) {
         box.hide();
         return;
@@ -214,6 +266,9 @@ interface Context {
   numbers: () => Numbers;
   setNumbers: (mode: Numbers) => void;
   registers: Map<string, string[]>;
+  readRegister: (editor: v.TextEditor, key: string) => Promise<string[]>;
+  refresh: () => void;
+  replaying: () => boolean;
 }
 export async function commandLine(
   editor: v.TextEditor,
@@ -232,7 +287,7 @@ export async function commandLine(
     .trim();
   if (provided === undefined) record?.(raw);
   if (!raw || !current()) return;
-  const [first, ...rest] = raw.split(/\s+/);
+  const first = raw.split(/\s+/, 1)[0];
   const number = /^\d+$/.test(raw);
   const def = definitions.find((d) =>
     d.aliases.includes(number ? "goto" : first),
@@ -242,11 +297,29 @@ export async function commandLine(
     return;
   }
   const name = def.name;
-  const arg = number ? raw : raw.slice(first.length).trim();
-  if (arg && !def.usage) {
-    message(":" + first + " takes no arguments");
+  const input = number ? raw : raw.slice(first.length).trim();
+  if (input && !def.usage) return message(":" + first + " takes no arguments");
+  const shell = name === "run-shell-command";
+  const rest = await parseArguments(
+    editor,
+    input,
+    (k) => context.readRegister(editor, k),
+    shell,
+    context.replaying(),
+  );
+  if (!current()) return;
+  const arg = rest.join(" ");
+  if (
+    shell &&
+    arg !== input &&
+    (await v.window.showWarningMessage(
+      "Run expanded shell command?",
+      { modal: true, detail: arg },
+      "Run",
+    )) !== "Run"
+  )
     return;
-  }
+
   if (name === "help") return await commandLine(editor, context);
   if (name !== "clear-register") context.registers.set(":", [raw]);
   if (name !== "clear-register") {
@@ -256,7 +329,11 @@ export async function commandLine(
     recent.length = Math.min(12, recent.length);
     void state?.update(
       "commands",
-      recent.filter((value) => !/^(echo|sh|run-shell-command)\b/.test(value)),
+      recent.filter(
+        (value) =>
+          !/^(echo|sh|run-shell-command)\b/.test(value) &&
+          !value.includes("%sh{"),
+      ),
     );
   }
   if ((name === "reload" || name === "quit!") && doc.isDirty) {
@@ -381,11 +458,32 @@ export async function commandLine(
         await run("workbench.action.quickOpen");
         return;
       }
-      const target = await resolveTarget(arg, doc, true);
+      // Keep unquoted paths with spaces working for existing files and named drafts.
+      let inputs = rest;
+      if (
+        rest.length > 1 &&
+        !/["'\x60]/.test(input) &&
+        !rest.slice(1).some((p) => /^(?:[a-z]:|[\\/])/i.test(p))
+      ) {
+        const full = await resolveTarget(arg, doc);
+        if (
+          full ||
+          (!rest[0].includes(".") &&
+            !(await resolveTarget(rest[0], doc)) &&
+            rest.slice(1).every((s) => !/[\\/]/.test(s)))
+        )
+          inputs = [arg];
+      }
+      const targets = [];
+      for (const path of inputs) {
+        const target = await resolveTarget(path, doc, true);
+        if (!target) return message("Expected a file path");
+        targets.push(target);
+      }
       if (!current()) return;
-      if (!target) return message("Expected a file path");
       if (name === "open") remember(editor);
-      await showTarget(target, name === "open" ? undefined : name);
+      for (const [index, target] of targets.entries())
+        await showTarget(target, index || name === "open" ? undefined : name);
       return;
     }
     case "pwd":
@@ -519,6 +617,33 @@ export async function commandLine(
     case "set-option":
     case "toggle-option": {
       const [option, ...values] = rest;
+      if (
+        option?.startsWith("cursor-shape.") &&
+        Object.hasOwn(optionValues, option)
+      ) {
+        const mode = option.slice(13) as "normal" | "insert" | "select";
+        const shapes = {
+          bar: v.TextEditorCursorStyle.Line,
+          block: v.TextEditorCursorStyle.Block,
+          underline: v.TextEditorCursorStyle.Underline,
+        };
+        const current =
+          Object.entries(shapes).find(
+            ([, value]) => value === options.cursors[mode],
+          )?.[0] ??
+          { normal: "block", insert: "bar", select: "underline" }[mode];
+        if (name === "get-option") return message(current);
+        const choices = values.length ? values : optionValues[option];
+        if (
+          (name === "set-option" && values.length !== 1) ||
+          choices.some((s) => !Object.hasOwn(shapes, s))
+        )
+          return message("Expected block, bar or underline");
+        const next = choices[(choices.indexOf(current) + 1) % choices.length];
+        options.cursors[mode] = shapes[next as keyof typeof shapes];
+        context.refresh();
+        return message(next);
+      }
       if (option === "search.smart-case" || option === "search.wrap-around") {
         const field = option === "search.smart-case" ? "smartCase" : "wrap";
         if (name === "set-option") {

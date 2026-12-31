@@ -46,6 +46,20 @@ function shellDirectory(editor: v.TextEditor) {
   return cwd;
 }
 
+export async function shellOutput(editor: v.TextEditor, command: string) {
+  const cwd = shellDirectory(editor);
+  const action = "Run";
+  if (
+    (await v.window.showWarningMessage(
+      "Run shell expansion?",
+      { modal: true, detail: command },
+      action,
+    )) !== action
+  )
+    throw Error("Shell expansion cancelled");
+  return (await execute(command, cwd, ""))?.trimEnd() ?? "";
+}
+
 export async function runShell(editor: v.TextEditor, command: string) {
   if (!command) throw Error("Usage: :sh command");
   const output = await execute(command, shellDirectory(editor), "");

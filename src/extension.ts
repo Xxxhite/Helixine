@@ -70,6 +70,9 @@ let lineNumbers: Numbers | undefined;
 const commands = {
   setSelections,
   registers,
+  readRegister,
+  refresh,
+  replaying: () => history.replaying,
   numbers: () =>
     lineNumbers ??
     options.numbers ??
