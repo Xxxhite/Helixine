@@ -78,11 +78,21 @@ function checksum(css: string) {
   return createHash("sha256").update(css).digest("hex");
 }
 
+const presets = {
+  default: { opacity: 1, blur: 14, borderRadius: 6, fontSize: 0, padding: 10, margin: 16 },
+  minimal: { opacity: 0.96, blur: 0, borderRadius: 2, fontSize: 13, padding: 6, margin: 10 },
+  glass: { opacity: 0.72, blur: 24, borderRadius: 14, fontSize: 15, padding: 12, margin: 18 },
+  classic: { opacity: 1, blur: 10, borderRadius: 0, fontSize: 16, padding: 8, margin: 4 },
+};
+
 // The stylesheet is shared across workspaces. Only use user-level settings.
 function overlayBlock() {
   const style = v.workspace.getConfiguration("helixine.overlay");
-  function number(key: string, fallback: number, max: number) {
-    const value = style.inspect<number>(key)?.globalValue ?? fallback;
+  const name = style.inspect<keyof typeof presets>("preset")?.globalValue ?? "default";
+  if (!Object.hasOwn(presets, name)) throw Error("Invalid overlay preset");
+  const preset = presets[name];
+  function number(key: keyof typeof preset, max: number) {
+    const value = style.inspect<number>(key)?.globalValue ?? preset[key];
     if (
       !Number.isFinite(value) ||
       value < 0 ||
@@ -102,11 +112,11 @@ function overlayBlock() {
       throw Error("Invalid overlay " + key);
     return value;
   }
-  const margin = number("margin", 16, 128);
-  const padding = number("padding", 10, 48);
-  const opacity = number("opacity", 1, 1);
-  const blur = number("blur", 14, 64);
-  const radius = number("borderRadius", 6, 48);
+  const margin = number("margin", 128);
+  const padding = number("padding", 48);
+  const opacity = number("opacity", 1);
+  const blur = number("blur", 64);
+  const radius = number("borderRadius", 48);
   const border = color("borderColor", "var(--vscode-widget-border, #8888)");
   const base = color(
     "backgroundColor",
@@ -121,7 +131,7 @@ function overlayBlock() {
   const size = editor.inspect<number>("fontSize");
   const pixels = size?.globalValue ?? size?.defaultValue ?? 14;
   const fontSize =
-    number("fontSize", 0, 64) ||
+    number("fontSize", 64) ||
     (Number.isFinite(pixels) ? Math.max(1, pixels - 1) : 14);
   const names = (family?.globalValue ?? family?.defaultValue ?? "")
     .split(",")

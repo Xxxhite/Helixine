@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Choose Default, Minimal, Glass or Classic with `helixine.overlay.preset`. All four follow the theme and respect individual appearance settings.
+
 ## 1.8.0
 
 This build combines the command, configuration, history, picker, performance and overlay milestones.

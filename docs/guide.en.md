@@ -75,6 +75,8 @@ In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter sele
 
 ## Experimental overlay
 
+Set `helixine.overlay.preset` to `default` (adaptive font size), `minimal` (compact, no blur), `glass` (rounded, frosted background) or `classic` (larger text, square corners). All four follow the theme. Explicit appearance settings override the preset. Reset individual settings to restore preset values.
+
 Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Run **Helixine: Enable Experimental Overlay**, confirm the change, save your work, then fully quit and reopen VS Code. Reload Window may reuse cached styles. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
 
 Under `helixine.overlay`, set `backgroundColor` and `borderColor` to #RRGGBB or #RRGGBBAA, or leave them blank to follow the theme. The `opacity` multiplier (0–1) affects the background only. Set `blur`, `borderRadius`, `padding`, `margin` and `fontSize` in pixels. Horizontal padding adds four pixels. A font size of zero follows the user-level editor size minus one pixel. To apply changes, run the enable command again and fully restart VS Code. Editing settings alone never modifies the stylesheet.
