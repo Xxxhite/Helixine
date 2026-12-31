@@ -99,7 +99,7 @@ const bindings = keys.map(({ key, args }) => {
   if (windowOnly.has(key)) return bind(key, args, "helixine.window");
   const condition =
     args.length === 1
-      ? "(helixine.mode != insert || helixine.register)"
+      ? "(helixine.mode != insert || helixine.register || helixine.insertPrefix)"
       : "helixine.mode != insert";
   const mapped =
     args.length === 1

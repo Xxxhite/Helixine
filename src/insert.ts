@@ -125,7 +125,10 @@ export async function insertKey(editor: v.TextEditor, key: string) {
     });
     return;
   }
-  if (actions[key]) await v.commands.executeCommand(actions[key]);
+  if (/^cursor(?:Left|Right|Down|Up|Home|End|WordRight|WordLeft)$/.test(key))
+    await v.commands.executeCommand(key);
+  else if (Object.hasOwn(actions, key))
+    await v.commands.executeCommand(actions[key]);
   else if (key.length === 1)
     await v.commands.executeCommand("default:type", { text: key });
 }

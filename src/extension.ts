@@ -15,7 +15,7 @@ import { pipes, pipe } from "./shell";
 import { plan, pair, normalize } from "./objects";
 import { advanced } from "./editing";
 import { History } from "./memory";
-import { binding, reload, options } from "./preferences";
+import { binding, reload, options, watchConfig } from "./preferences";
 
 let weasel: WeaselInput;
 const registers = new Map<string, string[]>();
@@ -49,6 +49,26 @@ let mode: Mode = "normal";
 let count = "";
 let prefix = "";
 let customPrefix = "";
+let insertSequence = "";
+let prefixTimeout: ReturnType<typeof setTimeout> | undefined;
+function resetMapping() {
+  clearTimeout(prefixTimeout);
+  if (customPrefix)
+    void v.commands.executeCommand(
+      "setContext",
+      "helixine.insertPrefix",
+      false,
+    );
+  insertSequence = "";
+  customPrefix = "";
+}
+async function flushInsert(editor: v.TextEditor) {
+  const text = insertSequence;
+  resetMapping();
+  showMode();
+  if (text && editor === v.window.activeTextEditor && mode === "insert")
+    await v.commands.executeCommand("default:type", { text });
+}
 
 const display = new ModeDisplay();
 let queue = Promise.resolve();
@@ -130,6 +150,7 @@ async function change(
     beginInsert(editor, before);
     history.begin(editor, entry, lengths);
   }
+  resetMapping();
   mode = next;
   prefix = count = "";
   refresh();
@@ -142,6 +163,8 @@ export async function activate(context: v.ExtensionContext) {
   weasel = new WeaselInput(context, () => mode);
   context.subscriptions.push(
     display,
+    watchConfig(() => void reload().then(refresh)),
+    new v.Disposable(() => clearTimeout(prefixTimeout)),
     v.window.onDidChangeTextEditorVisibleRanges((event) =>
       display.reposition(event.textEditor),
     ),
@@ -171,7 +194,7 @@ export async function activate(context: v.ExtensionContext) {
     }),
     v.window.onDidChangeActiveTextEditor(() => {
       labels.dispose();
-      customPrefix = "";
+      resetMapping();
       void clearContexts();
       registerName = "";
       void weasel.sync();
@@ -194,8 +217,27 @@ export async function activate(context: v.ExtensionContext) {
             let mapping = prefix ? undefined : binding(mode, sequence);
             if (mapping?.[0] === "prefix") {
               customPrefix = sequence + " ";
+              if (mode === "insert") {
+                if (key.length === 1) insertSequence += key;
+                clearTimeout(prefixTimeout);
+                await v.commands.executeCommand(
+                  "setContext",
+                  "helixine.insertPrefix",
+                  true,
+                );
+                prefixTimeout = setTimeout(() => {
+                  queue = queue.then(async () => {
+                    if (customPrefix === sequence + " ")
+                      await flushInsert(editor);
+                  });
+                }, 500);
+              }
               showMode();
               return;
+            }
+            if (customPrefix && mode === "insert" && !mapping) {
+              await flushInsert(editor);
+              mapping = [key];
             }
             if (customPrefix) {
               if (
@@ -205,14 +247,16 @@ export async function activate(context: v.ExtensionContext) {
                 [" ", "g", "m", "z", "Z", "[", "]"].includes(customPrefix[0])
               )
                 mapping = [customPrefix[0], key];
-              customPrefix = "";
+              resetMapping();
               showMode();
               if (!mapping) return;
             }
             for (const part of mapping ?? [key]) {
               if (editor !== v.window.activeTextEditor) break;
               if (mode !== "insert" || part === "ctrl+s") checkpoint(editor);
-              await handle(editor, part);
+              if (mode === "insert" && part.startsWith(":")) {
+                await commandLine(editor, commands, part.slice(1));
+              } else await handle(editor, part);
               if (mode !== "insert" && editor === v.window.activeTextEditor)
                 checkpoint(editor);
             }
@@ -378,7 +422,11 @@ async function dispatch(
       await v.commands.executeCommand("setContext", "helixine.register", true);
       return;
     }
-    if (input.startsWith("ctrl+") || input.startsWith("alt+"))
+    if (
+      input.startsWith("cursor") ||
+      input.startsWith("ctrl+") ||
+      input.startsWith("alt+")
+    )
       await history.shortcut(editor, input, () => insertKey(editor, input));
     else await insertKey(editor, input);
     return;

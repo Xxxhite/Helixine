@@ -1,10 +1,24 @@
 import * as v from "vscode";
+import { watch, type FSWatcher } from "node:fs";
+import { basename, dirname } from "node:path";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, isAbsolute } from "node:path";
 
 import type { Mode } from "./core";
 
+const insertMoves = new Map(
+  Object.entries({
+    move_char_left: "cursorLeft",
+    move_char_right: "cursorRight",
+    move_line_down: "cursorDown",
+    move_line_up: "cursorUp",
+    goto_line_start: "cursorHome",
+    goto_line_end: "cursorEnd",
+    move_next_word_start: "cursorWordRight",
+    move_prev_word_start: "cursorWordLeft",
+  }),
+);
 const commands: Record<string, string> = {
   move_char_left: "h",
   move_char_right: "l",
@@ -78,6 +92,41 @@ const commands: Record<string, string> = {
   delete_char_backward: "ctrl+h",
   delete_char_forward: "ctrl+d",
   insert_newline: "ctrl+j",
+  goto_first_nonwhitespace: "gs",
+  goto_line_start_nonwhitespace: "gs",
+  move_next_long_word_start: "W",
+  move_prev_long_word_start: "B",
+  move_next_long_word_end: "E",
+  move_line_down_vertical: "gj",
+  move_line_up_vertical: "gk",
+  goto_reference: "gr",
+  goto_implementation: "gi",
+  goto_type_definition: "gy",
+  join_selections: "J",
+  join_selections_space: "alt+shift+j",
+  split_selection_on_newline: "alt+s",
+  remove_selections: "alt+shift+k",
+  replace_with_yanked: "R",
+  yank_to_clipboard: " y",
+  paste_clipboard_after: " p",
+  paste_clipboard_before: " P",
+  rotate_selections_forward: ")",
+  rotate_selections_backward: "(",
+  switch_case: "~",
+  increment: "ctrl+a",
+  decrement: "ctrl+x",
+  goto_next_diag: "]d",
+  goto_prev_diag: "[d",
+  jump_view: " j",
+  symbol_picker: " s",
+  workspace_symbol_picker: " S",
+  code_action: " a",
+  hsplit: "ctrl+w s",
+  vsplit: "ctrl+w v",
+  goto_window_left: "ctrl+w h",
+  goto_window_right: "ctrl+w l",
+  goto_window_up: "ctrl+w k",
+  goto_window_down: "ctrl+w j",
   no_op: "",
 };
 export const options = {
@@ -125,6 +174,41 @@ let generation = 0;
 export function binding(mode: Mode, key: string) {
   return mappings.get(mode + "." + key);
 }
+export function watchConfig(changed: () => void) {
+  let watcher: FSWatcher | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function reset() {
+    watcher?.close();
+    clearTimeout(timer);
+    const file = v.workspace
+      .getConfiguration("helixine")
+      .get<string>("configPath", "")
+      .trim()
+      .replace(/^~(?=[\\/])/, homedir());
+    if (!isAbsolute(file)) return;
+    const report = (err: Error) =>
+      console.warn("Helixine: config watcher", err);
+    try {
+      watcher = watch(dirname(file), { persistent: false }, (_, name) => {
+        if (name && name !== basename(file)) return;
+        clearTimeout(timer);
+        timer = setTimeout(changed, 160);
+      });
+      watcher.on("error", report);
+    } catch (error) {
+      report(error as Error);
+    }
+  }
+  reset();
+  const listener = v.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration("helixine.configPath")) reset();
+  });
+  return new v.Disposable(() => {
+    clearTimeout(timer);
+    watcher?.close();
+    listener.dispose();
+  });
+}
 export async function reload() {
   const version = ++generation;
   const file = v.workspace
@@ -152,13 +236,14 @@ export async function reload() {
           const key =
             name === "space"
               ? " "
-              : name.replace(/^A-/, "alt+").replace(/^C-/, "ctrl+");
-          if (
-            value &&
-            typeof value === "object" &&
-            !Array.isArray(value) &&
-            mode !== "insert"
-          ) {
+              : name === "esc"
+                ? "escape"
+                : name === "minus"
+                  ? "-"
+                  : name === "semicolon"
+                    ? ";"
+                    : name.replace(/^A-/, "alt+").replace(/^C-/, "ctrl+");
+          if (value && typeof value === "object" && !Array.isArray(value)) {
             next.set(parent + key, ["prefix"]);
             collect(value as Record<string, unknown>, parent + key + " ");
             continue;
@@ -169,18 +254,22 @@ export async function reload() {
               (item) =>
                 typeof item === "string" &&
                 (Object.hasOwn(commands, item) ||
-                  /^:(w|write|wa|write-all|fmt|format|config-reload)$/.test(
+                  /^:(?:(?:w|write|wa|write-all|fmt|format|config-reload|bn|bp|vs|hs|new)|(?:set|toggle|get|goto|sort|echo) [^%\r\n]+)$/.test(
                     item,
                   )),
             )
           ) {
-            unknown.add(name);
+            unknown.add(parent + name);
             continue;
           }
           next.set(
             parent + key,
             values.flatMap((item) => {
+              const movement = insertMoves.get(String(item));
+              if (mode === "insert" && movement) return [movement];
               const command = commands[item as string] ?? String(item);
+              if (command.startsWith("ctrl+w "))
+                return ["ctrl+w", command.slice(7)];
               return command === "escape" || /^(ctrl\+|alt\+|:)/.test(command)
                 ? [command]
                 : Array.from(command);
@@ -198,8 +287,9 @@ export async function reload() {
         "Helixine ignored unsupported mappings: " + [...unknown].join(", "),
       );
   } catch (error) {
+    if (version !== generation) return;
     v.window.showErrorMessage(
-      "Helixine could not load config: " + String(error),
+      "Helixine could not load " + file + ": " + String(error),
     );
   }
 }

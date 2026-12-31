@@ -201,7 +201,10 @@ export class History {
           if (this.active) {
             const end = this.pending.findIndex(
               (k) =>
-                k === "escape" || k.startsWith("ctrl+") || k.startsWith("alt+"),
+                k === "escape" ||
+                k.startsWith("cursor") ||
+                k.startsWith("ctrl+") ||
+                k.startsWith("alt+"),
             );
             const text = this.pending
               .splice(0, end < 0 ? this.pending.length : end)
