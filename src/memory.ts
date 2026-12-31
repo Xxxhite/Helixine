@@ -88,19 +88,26 @@ export class History {
   track(event: v.TextDocumentChangeEvent) {
     const active = this.active;
     if (!active || active.document !== event.document || !active.valid) return;
-    const changes = event.contentChanges;
-    const change = changes.find(
-      (c) => c.rangeOffset >= active.start && c.rangeOffset <= active.end,
-    );
-    if (!change || change.rangeOffset + change.rangeLength > active.end) {
+    if (event.reason) {
       active.valid = false;
       return;
     }
-    const shift = changes
-      .filter((c) => c.rangeOffset < active.start)
-      .reduce((n, c) => n + c.text.length - c.rangeLength, 0);
+    let shift = 0,
+      delta = 0;
+    // Snippets can update several placeholders in a single change event.
+    for (const c of event.contentChanges) {
+      const end = c.rangeOffset + c.rangeLength;
+      const diff = c.text.length - c.rangeLength;
+      if (c.rangeOffset < active.start && end <= active.start) shift += diff;
+      else if (c.rangeOffset >= active.start && end <= active.end)
+        delta += diff;
+      else if (c.rangeOffset <= active.end) {
+        active.valid = false;
+        return;
+      }
+    }
     active.start += shift;
-    active.end += shift + change.text.length - change.rangeLength;
+    active.end += shift + delta;
     if (active.end - active.start > 100000) active.valid = false;
   }
   finish(editor?: v.TextEditor) {
@@ -179,7 +186,10 @@ export class History {
     name: string,
     count: number,
     editor: v.TextEditor,
-    handle: (key: string) => Promise<void>,
+    handle: (
+      editor: v.TextEditor,
+      key: string,
+    ) => Promise<v.TextEditor | undefined>,
   ) {
     const source = this.registers.get(name)?.[0];
     if (!source || this.replaying || this.recording) return;
@@ -212,7 +222,9 @@ export class History {
             if (text) await this.replayText(editor, text);
             if (!this.pending.length) break;
           }
-          await handle(this.pending.shift()!);
+          const next = await handle(editor, this.pending.shift()!);
+          if (!next) return;
+          editor = next;
         }
       }
     } finally {

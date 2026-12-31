@@ -74,6 +74,7 @@ const display = new ModeDisplay();
 let queue = Promise.resolve();
 const labels = new WordLabels();
 let lastMotion: string[] = [];
+let macroNavigation = false;
 const run = (command: string) => v.commands.executeCommand(command);
 function showMode() {
   display.update(
@@ -517,6 +518,8 @@ async function dispatch(
   }
   if (pending === "[" || pending === "]" || (pending === "m" && input === "m"))
     lastMotion = [pending, input];
+  if (history.replaying && ["gn", "gp", "ga", "ctrl+o", "ctrl+i"].includes(key))
+    macroNavigation = true;
   if (await navigate(editor, key, times, mode === "select")) return;
   if (["gg", "ge", "G", "gd", "gi", "gy", "gr"].includes(key)) remember(editor);
   if (lineJump) {
@@ -557,7 +560,16 @@ async function dispatch(
   if (key === "q") {
     if (history.replaying) return;
     try {
-      await history.play(name || "@", times, editor, (k) => handle(editor, k));
+      const group = Symbol("macro");
+      await history.play(name || "@", times, editor, async (current, key) => {
+        macroNavigation = false;
+        if (mode !== "insert") checkpoint(current, group);
+        await handle(current, key);
+        const next = v.window.activeTextEditor;
+        if (!next || (next !== current && !macroNavigation)) return;
+        if (mode !== "insert") checkpoint(next, group);
+        return next;
+      });
     } finally {
       await weasel.sync();
     }
@@ -570,7 +582,12 @@ async function dispatch(
   }
   if (key === ".") {
     try {
-      await history.repeat(editor, times, (k) => handle(editor, k, true));
+      const group = Symbol("repeat");
+      await history.repeat(editor, times, async (k) => {
+        await handle(editor, k, true);
+        if (mode !== "insert" && editor === v.window.activeTextEditor)
+          checkpoint(editor, group);
+      });
     } finally {
       if (!history.replaying) await weasel.sync();
     }
@@ -648,11 +665,17 @@ async function dispatch(
     if (
       history.replaying &&
       value &&
-      !/^(?:\d+|g|goto|sort|set|toggle|echo|char|fmt|format)(?:\s|$)/.test(
+      !/^(?:\d+|g|goto|sort|set|toggle|get|echo|char|fmt|format|indent-style|line-ending|bn|bp|buffer-next|buffer-previous)(?:\s|$)/.test(
         value,
       )
     )
       throw Error("This command cannot run from a macro");
+    if (
+      history.replaying &&
+      value &&
+      /^(bn|bp|buffer-next|buffer-previous)$/.test(value)
+    )
+      macroNavigation = true;
     return commandLine(editor, commands, value, (value) =>
       history.prompt(value),
     );

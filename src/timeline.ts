@@ -1,6 +1,7 @@
 import * as v from "vscode";
 
 type Entry = {
+  group?: symbol;
   text: string;
   at: number;
   selections: readonly v.Selection[];
@@ -41,7 +42,7 @@ export function markBoundary(editor: v.TextEditor) {
 }
 
 // Record completed edits, not every keystroke. Keep native undo available on large files.
-export function checkpoint(editor: v.TextEditor) {
+export function checkpoint(editor: v.TextEditor, group?: symbol) {
   const doc = editor.document;
   let timeline = timelines.get(doc);
   if (timeline?.version === doc.version && editor.selections.length <= 512) {
@@ -70,6 +71,7 @@ export function checkpoint(editor: v.TextEditor) {
     pending?.intermediate === text ? undefined : pending?.intermediate;
   timeline.entries.push({
     text,
+    group,
     intermediate,
     before: pending?.before,
     at: Date.now(),
@@ -123,6 +125,16 @@ export async function undo(
       j += delta
     ) {
       if (timeline.entries[j].text !== text) continue;
+      // Follow only contiguous, verified steps from this macro in this document.
+      const group = forward ? timeline.entries[j].group : entry.group;
+      const adjacent = forward ? timeline.entries[j + 1] : timeline.entries[j];
+      if (
+        group &&
+        adjacent?.group === group &&
+        j === timeline.index + delta &&
+        (forward || j > 0)
+      )
+        i--;
       timeline.index = j;
       timeline.version = doc.version;
       editor.selections =
