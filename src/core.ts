@@ -193,6 +193,8 @@ export function displayColumn(
   tabSize: number,
   column = 0,
 ) {
+  const end = Math.min(text.length, offset);
+  if (!/[^\x20-\x7e]/.test(text.slice(0, end))) return column + end;
   for (const { segment, index } of segmenter.segment(text)) {
     if (index >= offset) break;
     column += cells(segment, column, tabSize);
@@ -200,6 +202,8 @@ export function displayColumn(
   return column;
 }
 export function columnOffset(text: string, target: number, tabSize: number) {
+  const end = Math.min(text.length, Math.max(0, target));
+  if (!/[^\x20-\x7e]/.test(text.slice(0, end + 1))) return end;
   let column = 0;
   for (const { segment, index } of segmenter.segment(text)) {
     column += cells(segment, column, tabSize);

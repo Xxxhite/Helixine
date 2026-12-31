@@ -18,6 +18,22 @@ type Timeline = {
 };
 const timelines = new WeakMap<v.TextDocument, Timeline>();
 
+// Reuse only the latest snapshot. Editing or switching documents invalidates it.
+let snapshot:
+  { doc: v.TextDocument; version: number; text: string } | undefined;
+export function documentText(doc: v.TextDocument) {
+  if (snapshot?.doc === doc && snapshot.version === doc.version)
+    return snapshot.text;
+  const text = doc.getText();
+  snapshot =
+    text.length <= 8000000 ? { doc, version: doc.version, text } : undefined;
+  return text;
+}
+export function forgetDocument(doc: v.TextDocument) {
+  if (snapshot?.doc === doc) snapshot = undefined;
+  timelines.delete(doc);
+}
+
 // A change or open-line command can produce two native undo stops: the
 // preparatory edit and typing. Only join them when the exact state matches.
 export function beginInsert(
@@ -63,7 +79,7 @@ export function checkpoint(editor: v.TextEditor, group?: symbol) {
     timelines.set(doc, timeline);
   }
   timeline.version = doc.version;
-  const text = doc.getText();
+  const text = documentText(doc);
   const pending = timeline.pending;
   timeline.pending = undefined;
   if (timeline.entries[timeline.index]?.text === text) return timeline;

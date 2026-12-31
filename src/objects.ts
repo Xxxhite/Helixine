@@ -159,6 +159,21 @@ export function plan(replacements: Replacement[]) {
 // Adjacent matches remain separate so that a subsequent edit targets each one.
 export function normalize(spans: Span[]) {
   if (spans.length < 2) return spans;
+  // Regex matches and most edit plans already arrive in document order.
+  let ordered = true;
+  for (let i = 1; i < spans.length; i++) {
+    const previous = spans[i - 1],
+      current = spans[i];
+    const start = Math.min(current.head, current.anchor);
+    if (
+      start < Math.max(previous.head, previous.anchor) ||
+      start === Math.min(previous.head, previous.anchor)
+    ) {
+      ordered = false;
+      break;
+    }
+  }
+  if (ordered) return spans;
   const sorted = spans
     .map((s, index) => {
       const [start, end] = bounds(s);

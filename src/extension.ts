@@ -1,7 +1,14 @@
 import { registerOverlay } from "./overlay";
 import { ModeDisplay } from "./display";
 import { vertical, resetColumn } from "./vertical";
-import { beginInsert, checkpoint, travel, undo } from "./timeline";
+import {
+  beginInsert,
+  checkpoint,
+  travel,
+  undo,
+  documentText,
+  forgetDocument,
+} from "./timeline";
 import * as v from "vscode";
 import { insertBoundary, insertKey, insertRegister, openLines } from "./insert";
 import { navigate, remember } from "./navigation";
@@ -173,6 +180,7 @@ export async function activate(context: v.ExtensionContext) {
       display.reposition(event.textEditor),
     ),
     labels,
+    v.workspace.onDidCloseTextDocument(forgetDocument),
     v.workspace.onDidChangeTextDocument((event) => history.track(event)),
     v.commands.registerCommand("helixine.reload", async () => {
       await reload();
@@ -456,7 +464,7 @@ async function dispatch(
   }
   if (prefix === "mr" || prefix === "md") {
     const [open, close] = pair(input);
-    const content = open === close ? doc.getText() : "";
+    const content = open === close ? documentText(doc) : "";
     if (content && spans.some((s) => content[cursor(content, s)] === open)) {
       prefix = count = "";
       showMode();
@@ -530,7 +538,7 @@ async function dispatch(
       key === "ge" ? end : numbered ? times - 1 : key === "gg" ? 0 : end;
     const target = offset(doc.lineAt(Math.min(last, line)).range.start);
     if (mode === "select") {
-      const text = doc.getText();
+      const text = documentText(doc);
       apply(spans.map((s) => move(text, s, key, times, true, target)));
     } else apply([point(target)]);
     return;
@@ -631,6 +639,17 @@ async function dispatch(
       editor.selections.map(({ active }) => {
         const line = doc.lineAt(active);
         if (key === "h" || key === "l") {
+          // Stay on the current line for ordinary horizontal movement.
+          if (
+            times === 1 &&
+            ((key === "h" && active.character > 0) ||
+              (key === "l" && active.character < line.text.length))
+          ) {
+            return point(
+              offset(line.range.start) +
+                step(line.text, active.character, key === "h" ? -1 : 1),
+            );
+          }
           const left =
             key === "h" ? Math.max(0, active.line - times) : active.line;
           const right =
@@ -732,7 +751,7 @@ async function dispatch(
     return apply([
       { anchor: 0, head: offset(doc.lineAt(doc.lineCount - 1).range.end) },
     ]);
-  const text = doc.getText();
+  const text = documentText(doc);
   const version = doc.version;
   const current = () =>
     editor === v.window.activeTextEditor && doc.version === version;

@@ -76,6 +76,7 @@ export function find(
   const insensitive = flag ? flag[1] === "i" : smartCase;
   const regex = new RegExp(source, insensitive ? "gimu" : "gmu");
   const result: Span[] = [];
+  const maxSelections = 10000;
   if (["/", "?", "n", "N"].includes(key)) {
     const backward = key === "?" || key === "N";
     const pos = cursor(text, spans[0]);
@@ -125,6 +126,8 @@ export function find(
     }
     let start = r.start;
     for (const m of value.matchAll(regex)) {
+      if (result.length >= maxSelections)
+        throw new RangeError("Too many selections. Narrow your search.");
       const left = r.start + m.index;
       const end = left + m[0].length;
       if (key === "s") result.push(span(left, end));
@@ -133,6 +136,8 @@ export function find(
     }
     if (key !== "s" && start < r.end) result.push(span(start, r.end));
   }
+  if (result.length > maxSelections)
+    throw new RangeError("Too many selections. Narrow your search.");
   return result;
 }
 
@@ -192,8 +197,13 @@ export async function search(
       apply(list.length ? list : spans);
       box.title = prompts[key] + (value && !list.length ? " · No matches" : "");
       return list.length > 0;
-    } catch {
-      box.title = prompts[key] + " · Invalid regular expression";
+    } catch (error) {
+      box.title =
+        prompts[key] +
+        " · " +
+        (error instanceof RangeError
+          ? error.message
+          : "Invalid regular expression");
       apply(spans);
       return false;
     }
@@ -219,7 +229,11 @@ export async function search(
       previous = value;
       clearTimeout(timer);
       box.activeItems = [];
-      timer = setTimeout(() => preview(value), 70);
+      if (text.length > 2000000 || spans.length > 2000) {
+        box.title = prompts[key] + " · Press Enter to search";
+        return;
+      }
+      timer = setTimeout(() => preview(value), text.length > 256000 ? 200 : 70);
     });
     box.onDidAccept(() => {
       clearTimeout(timer);
