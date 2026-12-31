@@ -52,17 +52,9 @@ const definitions = [
   ["reload rl", "Reload file from disk"],
   ["config-reload", "Reload key mappings"],
   ["config-open", "Open configuration"],
-  [
-    "set-option set",
-    "Set an editor option",
-    "line-number relative / absolute / smart",
-  ],
-  [
-    "toggle-option toggle",
-    "Cycle an editor option",
-    "line-number relative absolute",
-  ],
-  ["get-option get", "Show an editor option", "line-number"],
+  ["set-option set", "Set an editor option", "option value"],
+  ["toggle-option toggle", "Cycle an editor option", "option [values]"],
+  ["get-option get", "Show an editor option", "option"],
   ["clear-register", "Clear text registers", "register"],
   ["pwd show-directory", "Show current directory"],
   ["help", "List commands"],
@@ -184,7 +176,12 @@ function prompt(root?: string): Promise<string | undefined> {
       /\s/.test(raw)
     ) {
       const command = typed.split(/\s/)[0];
-      const input = raw.trimStart().slice(command.length).trimStart();
+      const args = raw.trimStart().slice(command.length).trimStart();
+      const multiple = ["open", "vsplit", "hsplit"].includes(def.name);
+      const prior = multiple
+        ? /^(?:(?:"(?:[^"]|"")*"|'(?:[^']|'')*'|[^\s"']+)\s+)*/.exec(args)![0]
+        : "";
+      const input = args.slice(prior.length);
       void paths(root, input, def.name === "change-current-directory")
         .then((list) => {
           if (id !== generation) return;
@@ -192,7 +189,13 @@ function prompt(root?: string): Promise<string | undefined> {
             ...items,
             ...list.map((path) => ({
               label: path,
-              value: command + " " + path,
+              value:
+                command +
+                " " +
+                prior +
+                (/[\s%'\x60"]/.test(path) && !/[\\/]$/.test(path)
+                  ? "'" + path.replaceAll("'", "''") + "'"
+                  : path),
               alwaysShow: true,
             })),
           ];
@@ -332,7 +335,7 @@ export async function commandLine(
       recent.filter(
         (value) =>
           !/^(echo|sh|run-shell-command)\b/.test(value) &&
-          !value.includes("%sh{"),
+          !value.includes("%sh"),
       ),
     );
   }
@@ -657,7 +660,9 @@ export async function commandLine(
         option !== "line-number" ||
         values.some((v) => !["smart", "relative", "absolute"].includes(v))
       ) {
-        message("Supported values: line-number relative / absolute / smart");
+        message(
+          "Expected line-number, search.smart-case, search.wrap-around or cursor-shape.<mode>",
+        );
         return;
       }
       if (name === "get-option") {
