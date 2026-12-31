@@ -13,7 +13,20 @@ import * as v from "vscode";
 const begin = "/* Helixine overlay: begin */";
 const end = "/* Helixine overlay: end */";
 const originalFont = "font: 14px/1.5 var(--monaco-monospace-font);";
-const template = `
+function renderOverlay(style?: {
+  margin: number;
+  padding: number;
+  radius: number;
+  border: string;
+  background: string;
+  blur: number;
+  font: string;
+}) {
+  const margin = style?.margin ?? 16;
+  const padding = style?.padding ?? 10;
+  const background =
+    style?.background ?? "var(--vscode-editorWidget-background)";
+  return `
 ${begin}
 @supports (position-anchor: --helixine-editor) {
   .editor-group-container.active .editor-instance .monaco-editor > .overflow-guard > .monaco-scrollable-element {
@@ -28,24 +41,24 @@ ${begin}
     position-anchor: --helixine-editor;
     top: auto !important;
     left: auto !important;
-    bottom: calc(anchor(bottom, 20px) + 16px) !important;
-    right: calc(min(anchor(--helixine-map left, anchor(right, 20px)), anchor(right, 20px) + 128px) + 16px) !important;
-    max-height: calc(anchor-size(height, 70vh) - 32px);
-    max-width: calc(anchor-size(width, 70vw) - 32px);
+    bottom: calc(anchor(bottom, 20px) + ${margin}px) !important;
+    right: calc(min(anchor(--helixine-map left, anchor(right, 20px)), anchor(right, 20px) + 128px) + ${margin}px) !important;
+    max-height: calc(anchor-size(height, 70vh) - ${2 * margin}px);
+    max-width: calc(anchor-size(width, 70vw) - ${2 * margin}px);
     overflow: hidden;
     pointer-events: none;
     z-index: 10000;
     height: auto !important;
-    padding: 10px 14px !important;
-    border: 1px solid var(--vscode-widget-border, #8888);
-    border-radius: 6px;
+    padding: ${padding}px ${padding + 4}px !important;
+    border: 1px solid ${style?.border ?? "var(--vscode-widget-border, #8888)"};
+    border-radius: ${style ? style.radius + "px !important" : "6px"};
     box-shadow: 0 4px 14px var(--vscode-widget-shadow);
     color: var(--vscode-editorWidget-foreground);
-    background: var(--vscode-editorWidget-background);
-    background-image: linear-gradient(var(--vscode-editorWidget-background), var(--vscode-editorWidget-background)) !important;
-    backdrop-filter: blur(14px);
+    background: ${style ? "transparent !important" : background};
+    background-image: linear-gradient(${background}, ${background}) !important;
+    backdrop-filter: blur(${style?.blur ?? 14}px);
     opacity: 1 !important;
-    ${originalFont}
+    ${style?.font ?? originalFont}
   }
   .statusbar-item[id$="helixine.overlay"] > a { display: none !important; }
   .statusbar-item[id$="helixine.overlay"]::after {
@@ -59,6 +72,7 @@ ${begin}
 }
 ${end}
 `;
+}
 
 function checksum(css: string) {
   return createHash("sha256").update(css).digest("hex");
@@ -116,25 +130,15 @@ function overlayBlock() {
     .filter((name) => name !== "monospace")
     .map((name) => `"${name}"`);
   names.push("monospace");
-  const css = template
-    .replace(
-      originalFont,
-      `font: ${fontSize}px/1.5 ${names.join(", ")} !important;`,
-    )
-    .replaceAll("+ 16px)", "+ " + margin + "px)")
-    .replaceAll("- 32px)", "- " + margin * 2 + "px)")
-    .replace(
-      "padding: 10px 14px",
-      "padding: " + padding + "px " + (padding + 4) + "px",
-    )
-    .replace("border-radius: 6px", "border-radius: " + radius + "px")
-    .replace("var(--vscode-widget-border, #8888)", border)
-    .replace("blur(14px)", "blur(" + blur + "px)")
-    .replace(
-      "background: var(--vscode-editorWidget-background);",
-      "background: transparent !important;",
-    )
-    .replaceAll("var(--vscode-editorWidget-background)", background);
+  const css = renderOverlay({
+    margin,
+    padding,
+    radius,
+    border,
+    background,
+    blur,
+    font: `font: ${fontSize}px/1.5 ${names.join(", ")} !important;`,
+  });
   return css.replace(
     begin,
     begin + "\n/* style " + checksum(css.trim()) + " */",
@@ -149,7 +153,7 @@ function isOverlay(value: string) {
     value.replace(
       /font: \d+(?:\.\d+)?px\/1\.5 (?:"[\p{L}\p{M}\p{N} ._-]+", )*monospace !important;/u,
       originalFont,
-    ) === template.trim()
+    ) === renderOverlay().trim()
   );
 }
 
