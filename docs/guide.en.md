@@ -77,13 +77,13 @@ In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter sele
 
 Set `helixine.overlay.preset` to `default` (adaptive font size), `minimal` (compact, no blur), `glass` (rounded, frosted background) or `classic` (larger text, square corners). All four follow the theme. Explicit appearance settings override the preset. Reset individual settings to restore preset values.
 
-Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Run **Helixine: Enable Experimental Overlay**, confirm the change, save your work, then fully quit and reopen VS Code. Reload Window may reuse cached styles. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
+Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Turn on `helixine.overlay.enabled` or run **Helixine: Enable Experimental Overlay**. Choose **Enable and Reload** to reload this window. Cancel to restore the previous state. Existing installations keep their enabled state. The switch is excluded from Settings Sync. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
 
 Under `helixine.overlay`, set `backgroundColor` and `borderColor` to #RRGGBB or #RRGGBBAA, or leave them blank to follow the theme. The `opacity` multiplier (0–1) affects the background only. Set `blur`, `borderRadius`, `padding`, `margin` and `fontSize` in pixels. Horizontal padding adds four pixels. A font size of zero follows the user-level editor size minus one pixel. After enabling the overlay, choose **Apply and Reload** to apply the latest settings and reload this window. Dismiss the notification to keep the current appearance. Editing settings alone never modifies the stylesheet.
 
-This command backs up the shared `workbench.desktop.main.css` in extension global storage and adds a CSS block to the installation. **Apply and Reload** also backs up `workbench.html` and versions the stylesheet link to refresh the cache. Reload other windows separately. If the link is unsupported, fully restart VS Code. These changes can trigger an integrity warning. Tested on Windows with VS Code 1.151.1. Internal layout changes, themes or updates may affect positioning or remove the patch. Helixine never reinstalls it automatically.
+Helixine backs up the shared `workbench.desktop.main.css` and `workbench.html` in extension global storage before changing the overlay CSS and stylesheet link. Reload other windows separately. If the link is unsupported, fully restart VS Code. These changes can trigger an integrity warning. Tested on Windows with VS Code 1.151.1. Internal layout changes, themes or updates may affect positioning or remove the patch. Helixine never reinstalls it automatically.
 
-Before disabling or uninstalling, run **Helixine: Remove Experimental Overlay** and fully quit and reopen VS Code. This removes only the Helixine block and its link version. Hiding hints does not remove the patch.
+Before disabling or uninstalling, turn off the switch or run **Helixine: Remove Experimental Overlay**, then choose **Remove and Reload**. This removes only the Helixine block and its link version. Hiding hints does not remove the patch.
 
 ## Settings
 

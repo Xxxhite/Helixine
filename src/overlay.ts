@@ -296,7 +296,6 @@ export async function updateOverlay(
     );
   const result = enable ? clean + overlayBlock() : clean;
   await replaceFile(stylesheet, source, result, storage);
-  if (enable && !refresh) return false;
   try {
     return await versionLink(enable, storage);
   } catch (error) {
@@ -316,6 +315,27 @@ export async function registerOverlay(
   let enabled = false;
   let prompting = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  function setting() {
+    return v.workspace
+      .getConfiguration("helixine.overlay")
+      .inspect<boolean>("enabled")?.globalValue;
+  }
+  async function syncSetting() {
+    if ((setting() ?? false) !== enabled) {
+      await v.workspace
+        .getConfiguration("helixine.overlay")
+        .update("enabled", enabled, v.ConfigurationTarget.Global);
+    }
+  }
+  async function reloadWindow(supported: boolean) {
+    if (supported) {
+      await v.commands.executeCommand("workbench.action.reloadWindow");
+    } else {
+      void v.window.showInformationMessage(
+        "Helixine: Styles updated. Fully restart VS Code to refresh this workbench layout.",
+      );
+    }
+  }
   async function promptRefresh() {
     if (!enabled || prompting || busy) return;
     prompting = true;
@@ -334,13 +354,7 @@ export async function registerOverlay(
           context.globalStorageUri.fsPath,
           true,
         );
-        if (reload) {
-          await v.commands.executeCommand("workbench.action.reloadWindow");
-        } else {
-          void v.window.showInformationMessage(
-            "Helixine: Styles updated. Fully restart VS Code to refresh this workbench layout.",
-          );
-        }
+        await reloadWindow(reload);
       } finally {
         busy = false;
       }
@@ -353,33 +367,54 @@ export async function registerOverlay(
   }
   async function change(enable: boolean) {
     if (busy) return;
+    clearTimeout(timer);
     busy = true;
     try {
-      const action = enable ? "Enable Overlay" : "Remove Overlay";
+      hideHints();
+      const action = enable ? "Enable and Reload" : "Remove and Reload";
       const detail = enable
-        ? "This experimental feature modifies the shared VS Code stylesheet and may trigger an installation integrity warning. A backup will be saved. Remove the overlay before uninstalling Helixine."
+        ? "This experimental feature modifies the shared VS Code stylesheet and its HTML link and may trigger an installation integrity warning. A backup will be saved. Remove the overlay before uninstalling Helixine."
         : "This removes Helixine's CSS and its stylesheet link version from this VS Code installation.";
       const approved = await v.window.showWarningMessage(
-        "Helixine: " + action + "?",
+        enable
+          ? "Helixine: Enable experimental overlay?"
+          : "Helixine: Remove experimental overlay?",
         { modal: true, detail: detail + "\n\n" + stylesheet },
         action,
       );
-      if (approved !== action) return;
-      await updateOverlay(enable, context.globalStorageUri.fsPath);
-      await context.globalState.update(key, enable ? stylesheet : undefined);
-      enabled = enable;
-      if (!enable) activate(false);
-      void v.window.showInformationMessage(
-        "Helixine: Save your work, exit VS Code completely, then reopen it to apply the change. Reload Window may reuse cached styles.",
+      if (approved !== action) {
+        await syncSetting();
+        return;
+      }
+      const reload = await updateOverlay(
+        enable,
+        context.globalStorageUri.fsPath,
       );
+      enabled = enable;
+      await context.globalState.update(key, enable ? stylesheet : undefined);
+      await syncSetting();
+      if (!enable) activate(false);
+      await reloadWindow(reload);
     } catch (error) {
-      v.window.showErrorMessage("Helixine overlay: " + String(error));
+      if (error instanceof v.CancellationError) return;
+      void v.window.showErrorMessage("Helixine overlay: " + String(error));
+      await syncSetting().catch((reason) =>
+        console.warn("Helixine: Cannot sync overlay setting", reason),
+      );
     } finally {
       busy = false;
     }
   }
   context.subscriptions.push(
     v.workspace.onDidChangeConfiguration((event) => {
+      // Application settings broadcast to every window sharing this installation.
+      if (!v.window.state.focused) return;
+      if (event.affectsConfiguration("helixine.overlay.enabled")) {
+        const requested = setting() ?? false;
+        if (!busy && requested !== Boolean(context.globalState.get(key)))
+          void change(requested);
+        return;
+      }
       if (!enabled || !event.affectsConfiguration("helixine.overlay")) return;
       clearTimeout(timer);
       timer = setTimeout(promptRefresh, 650);
@@ -394,19 +429,24 @@ export async function registerOverlay(
     v.commands.registerCommand("helixine.removeOverlay", () => change(false)),
   );
   const saved = context.globalState.get<string>(key);
-  if (saved) {
+  const requested = setting();
+  if (saved || requested === true) {
     try {
       const text = await readFile(stylesheet, "utf8");
       if (busy || context.globalState.get(key) !== saved) return;
       if (withoutOverlay(text) !== text) {
         enabled = true;
         activate(true);
-      } else {
+        if (!saved) await context.globalState.update(key, stylesheet);
+        if (requested === false) await change(false);
+        else await syncSetting();
+      } else if (saved) {
         await context.globalState.update(key, undefined);
+        await syncSetting();
         void v.window.showInformationMessage(
           "Helixine: Overlay styles are missing. Using standard hints. Run Helixine: Enable Experimental Overlay to restore them.",
         );
-      }
+      } else await change(true);
     } catch (error) {
       void v.window.showWarningMessage(
         "Helixine: Using standard hints. " + String(error),

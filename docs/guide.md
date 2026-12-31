@@ -46,6 +46,8 @@
 
 ### 实验性固定浮窗
 
+在用户设置中打开 `helixine.overlay.enabled`（默认关闭），点击 **Enable and Reload**。关闭时点击 **Remove and Reload**。确认后当前窗口自动重载，取消则恢复原状态。此开关不通过设置同步跨设备传递。旧版已启用的浮窗会自动沿用。
+
 在用户设置中选择 `helixine.overlay.preset`，例如 `"helixine.overlay.preset": "glass"`。四种预设都跟随主题颜色。已单独设置的外观参数优先，重置对应设置后即可恢复预设值。
 
 | 预设 | 字号 | 不透明度 | 模糊 | 圆角 | 内边距 | 距边缘 |
@@ -72,11 +74,11 @@
 
 字号为 0 时跟随用户级编辑器字号并减 1。左右内边距比上下多 4px。修改这些设置不会自动写入安装目录。已启用浮窗时，连续修改会合并为一条通知。点击 **Apply and Reload** 应用最新设置并重载当前窗口。忽略通知会保留已应用的外观。
 
-在 Windows 桌面版 VS Code 中按 Ctrl+Shift+P，执行 `Helixine: Enable Experimental Overlay`。确认后保存工作，通过文件菜单退出整个 VS Code，再重新打开。仅重载窗口可能沿用旧样式。保留 `helixine.hints.position` 为 `bottomRight`，按 g 等待 300 毫秒。浮窗以活动 Monaco 编辑区为锚点，短文件也可以在空白区域显示完整菜单。需要显示 VS Code 状态栏。
+也可以用命令 `Helixine: Enable Experimental Overlay` 启用。保留 `helixine.hints.position` 为 `bottomRight`，按 g 等待 300 毫秒。浮窗以活动 Monaco 编辑区为锚点，短文件也可以在空白区域显示完整菜单。需要显示 VS Code 状态栏。
 
-首次启用会备份并修改安装目录内的 `workbench.desktop.main.css`。点击 **Apply and Reload** 还会备份并更新 `workbench.html` 中的样式链接版本以刷新缓存。其他窗口需单独重载。若无法识别链接，请按提示完全重启。备份保存在扩展的全局存储目录。样式文件由同一安装下的窗口共享，可能触发安装完整性警告。该功能依赖 VS Code 内部布局和 CSS 锚点定位。在当前 Windows 版 1.151.1 测试过，其他版本、主题和布局可能有差异。更新或其他样式扩展覆盖补丁后，重新加载会回到默认提示；不会自动重新注入。
+启用、修改和移除时，插件会备份并更新安装目录内的 `workbench.desktop.main.css` 和 `workbench.html` 中的样式链接。其他窗口需单独重载。若无法识别链接，请按提示完全重启。备份保存在扩展的全局存储目录。样式文件由同一安装下的窗口共享，可能触发安装完整性警告。该功能依赖 VS Code 内部布局和 CSS 锚点定位。在当前 Windows 版 1.151.1 测试过，其他版本、主题和布局可能有差异。更新或其他样式扩展覆盖补丁后，重新加载会回到默认提示；不会自动重新注入。
 
-关闭或卸载插件前，先执行 `Helixine: Remove Experimental Overlay` 并完全退出并重启 VS Code。这个命令只移除 Helixine 加入的样式和链接版本号。仅关闭提示或更换提示位置不会移除样式。
+关闭或卸载插件前，请先关闭开关或执行 `Helixine: Remove Experimental Overlay`，并确认移除。此操作只移除 Helixine 加入的样式和链接版本号。仅关闭提示或更换提示位置不会移除样式。
 
 ## 三种模式
 

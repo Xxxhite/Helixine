@@ -7,7 +7,7 @@
     "type": "git",
     "url": "https://github.com/Xxxhite/Helixine.git"
   },
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Selection-first modal editing for VS Code",
   "engines": {
     "vscode": "^1.95.0"
@@ -42,6 +42,13 @@
     "configuration": {
       "title": "Helixine",
       "properties": {
+        "helixine.overlay.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "ignoreSync": true,
+          "description": "Enable the experimental fixed overlay. After confirmation, Helixine modifies the shared VS Code stylesheet and HTML link and reloads this window. Disable before uninstalling."
+        },
         "helixine.overlay.preset": {
           "type": "string",
           "scope": "application",

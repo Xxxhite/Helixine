@@ -55,7 +55,7 @@ Helixine 是一款轻量的模态编辑扩展。它沿用 Helix 的操作顺序�
 | `helixine.ime.weasel.enabled` | 启用小狼毫中英文切换，默认关闭，需要左 Shift 切换功能 |
 | `helixine.configPath` | 指向本地 TOML 文件，加载部分 Helix 键位和编辑器选项 |
 
-普通按键提示无需额外设置。如果希望短文件中的提示也固定在编辑器右下角，可以选用[实验性固定浮窗](docs/guide.md#实验性固定浮窗)。它默认关闭，启用后会备份并修改当前 VS Code 安装共用的 CSS，点击 Apply and Reload 还会更新 HTML 中的样式链接，可能触发完整性警告。停用或卸载插件前，请先执行 `Helixine: Remove Experimental Overlay` 并完全重启 VS Code。
+普通按键提示无需额外设置。如果希望短文件中的提示也固定在编辑器右下角，可以选用[实验性固定浮窗](docs/guide.md#实验性固定浮窗)。在设置中打开 `helixine.overlay.enabled` 并确认，当前窗口会自动重载。此功能默认关闭，会备份并修改共享 CSS 和 HTML 样式链接，可能触发完整性警告。停用或卸载插件前，请先关闭开关并确认移除。
 
 ## 与原生 Helix 的差异
 

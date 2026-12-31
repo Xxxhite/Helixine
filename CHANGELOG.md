@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+- Toggle the experimental overlay with `helixine.overlay.enabled` or the existing commands. Confirm to apply the change and reload the current window. Cancel to keep the previous state.
+
 ## 1.10.0
 
 - Apply experimental overlay settings from a single notification. The action updates the shared CSS and its HTML link, then reloads the current window.
