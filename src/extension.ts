@@ -60,12 +60,6 @@ let insertSequence = "";
 let prefixTimeout: ReturnType<typeof setTimeout> | undefined;
 function resetMapping() {
   clearTimeout(prefixTimeout);
-  if (customPrefix)
-    void v.commands.executeCommand(
-      "setContext",
-      "helixine.insertPrefix",
-      false,
-    );
   insertSequence = "";
   customPrefix = "";
 }
@@ -222,31 +216,31 @@ export async function activate(context: v.ExtensionContext) {
       queue = queue
         .then(async () => {
           if (editor && editor === v.window.activeTextEditor) {
-            const sequence = customPrefix + key;
+            let sequence = customPrefix + key;
             let mapping = prefix ? undefined : binding(mode, sequence);
+            if (customPrefix && mode === "insert" && !mapping) {
+              await flushInsert(editor);
+              sequence = key;
+              mapping = binding(mode, key);
+            }
             if (mapping?.[0] === "prefix") {
               customPrefix = sequence + " ";
               if (mode === "insert") {
                 if (key.length === 1) insertSequence += key;
                 clearTimeout(prefixTimeout);
-                await v.commands.executeCommand(
-                  "setContext",
-                  "helixine.insertPrefix",
-                  true,
-                );
                 prefixTimeout = setTimeout(() => {
-                  queue = queue.then(async () => {
-                    if (customPrefix === sequence + " ")
-                      await flushInsert(editor);
-                  });
+                  queue = queue
+                    .then(async () => {
+                      if (customPrefix === sequence + " ")
+                        await flushInsert(editor);
+                    })
+                    .catch((error) =>
+                      console.warn("Helixine: pending input failed", error),
+                    );
                 }, 500);
               }
               showMode();
               return;
-            }
-            if (customPrefix && mode === "insert" && !mapping) {
-              await flushInsert(editor);
-              mapping = [key];
             }
             if (customPrefix) {
               if (

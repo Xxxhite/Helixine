@@ -15,6 +15,9 @@ const insertMoves = new Map(
     move_line_up: "cursorUp",
     goto_line_start: "cursorHome",
     goto_line_end: "cursorEnd",
+    goto_line_end_newline: "cursorEnd",
+    page_up: "cursorPageUp",
+    page_down: "cursorPageDown",
     move_next_word_start: "cursorWordRight",
     move_prev_word_start: "cursorWordLeft",
   }),
@@ -54,7 +57,7 @@ const commands: Record<string, string> = {
   goto_definition: "gd",
   rename_symbol: " r",
   hover: " k",
-  toggle_comments: "ctrl+/",
+  toggle_comments: "ctrl+c",
   select_textobject_inner: "mi",
   select_textobject_around: "ma",
   goto_word: "gw",
@@ -92,6 +95,12 @@ const commands: Record<string, string> = {
   delete_char_backward: "ctrl+h",
   delete_char_forward: "ctrl+d",
   insert_newline: "ctrl+j",
+  kill_to_line_start: "ctrl+u",
+  kill_to_line_end: "ctrl+k",
+  completion: "ctrl+x",
+  page_up: "ctrl+b",
+  page_down: "ctrl+f",
+  goto_line_end_newline: "gl",
   goto_first_nonwhitespace: "gs",
   goto_line_start_nonwhitespace: "gs",
   move_next_long_word_start: "W",
@@ -160,9 +169,17 @@ function setOptions(editor: Config = {}) {
 }
 async function install(next: Map<string, string[]>) {
   mappings = next;
+  const sequences = Array.from(next.entries()).some(
+    ([key, actions]) => key.startsWith("insert.") && actions[0] === "prefix",
+  );
   const insertKeys = Array.from(next.keys())
     .filter((k) => k.startsWith("insert.") && k.length === 8)
     .map((k) => String(k.codePointAt(7)));
+  await v.commands.executeCommand(
+    "setContext",
+    "helixine.insertSequences",
+    sequences,
+  );
   await v.commands.executeCommand(
     "setContext",
     "helixine.insertKeys",
