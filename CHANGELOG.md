@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0
+
+This build combines the command, configuration, history, picker, performance and overlay milestones.
+
+- Expand variables, registers and Unicode scalars in commands. Open multiple paths and complete options. Shell expansions require confirmation.
+- Watch the configured TOML file and support nested Insert mappings.
+- Group verified undo steps during macro playback and repeated insertions. Follow explicit buffer changes.
+- Preview and select multiple files in Quick Pick, open them in splits and resize editor groups.
+- Reuse document snapshots, speed up long ASCII lines and limit expensive live previews.
+- Customize the optional overlay background, opacity, blur, border, spacing and font size. Reapply the overlay manually and restart VS Code to update its styles.
+
 ## 1.2.3
 
 - Activate Helixine at VS Code startup so Normal mode and its keybindings are available earlier.

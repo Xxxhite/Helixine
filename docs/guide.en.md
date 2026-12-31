@@ -49,9 +49,23 @@ Use 2o or 2O to type on two new lines at once. New lines inherit indentation. Wi
 
 Use Ctrl+W and Alt+D to delete words, Ctrl+U and Ctrl+K to delete to a line boundary, Ctrl+R followed by a register to insert its contents, and Ctrl+X for completion. Tab skips an adjacent closing delimiter or indents. Suggestions and snippets retain their native controls.
 
+## Pickers and splits
+
+Use `Space f` for workspace files, `Space F` for the current directory, `Space b` for buffers or `Space g` for Git changes. Move with Ctrl+N/P or the arrows. Check files with Space, then press Enter to open them together. Ctrl+V opens a group to the right, Ctrl+S opens one below, Alt+Enter opens in the background and Ctrl+T toggles editor preview. Local files larger than 1 MiB skip preview. Enter directories individually. If the workspace is missing, empty or has over 5,000 candidates, Space f falls back to VS Code Quick Open with its own shortcuts.
+
+After Ctrl+W, press `W` to focus the previous group, `m` to toggle maximization, `=` to distribute widths or `+` / `-` to resize the current view.
+
+For documents over two million UTF-16 units or more than 2,000 selections, press Enter to run a search. Narrow your search if a regex selection or split would exceed 10,000 results.
+
 ## Commands and history
 
-Open a file with `:o "src/my file.ts:12:3"` and return with Ctrl+O. Use `:vs` for a right split or `:hs` / `:sp` for a lower split. Each accepts one path with optional one-based line and column numbers. A missing file opens as a named draft until you save with `:w`. Without a path, split commands show the current file. Use `:vnew` or `:hnew` for a blank split.
+Try `:echo "%{buffer_name}:%{cursor_line}:%{cursor_column}"`. Line and grapheme column numbers start at one. Use `%{selection}` for the primary selection, `%{line_ending}` for the line separator, `%reg{a}` for a register and `%u{41}` for a Unicode scalar. Double quotes expand values. Single quotes and backticks keep them literal. Type `%%` for a percent sign. Shell commands preserve quotes. Shell expansion with `%sh{...}` requires confirmation in a trusted workspace and is blocked during macro playback.
+
+Use `:set`, `:get` and `:toggle` for line numbers, search preferences and cursor shapes. Try `:toggle cursor-shape.normal block underline`. Changes are local to the window. The prompt also suggests sort flags, indentation, line endings and language IDs.
+
+Macros can follow explicit buffer changes such as `gn`, `gp`, `:bn` and `:bp`. Replay and counted insertions group verified undo steps per document within history limits. Mouse-driven changes, dialogs and edits outside the recorded insertion range may not replay.
+
+Open a file with `:o "src/my file.ts:12:3"` and return with Ctrl+O. Use `:vs` for a right split or `:hs` / `:sp` for a lower split. Each accepts multiple paths with optional one-based line and column numbers. Quote paths containing spaces. For example, `:vs README.md "src/my file.ts"` opens both files in one new group. A missing file opens as a named draft until you save with `:w`. Without a path, split commands show the current file. Use `:vnew` or `:hnew` for a blank split.
 
 Use `:cd` and Space F to browse a directory. `:w path` creates a UTF-8 copy without overwriting files. `:reg` shows macros and text registers. In a search prompt, press Ctrl+R followed by a register name. Search and command history are stored per workspace. Shell and echo commands stay in memory only.
 
@@ -63,7 +77,7 @@ In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter sele
 
 Off by default. Keep the status bar visible and `helixine.hints.position` set to `bottomRight`. Run **Helixine: Enable Experimental Overlay**, confirm the change, save your work, then fully quit and reopen VS Code. Reload Window may reuse cached styles. Pause after g to see the menu anchored to the active Monaco editor, even in a short file.
 
-The overlay uses the user-level editor font at 1px below the editor size. After changing either setting, run the enable command again and fully restart VS Code.
+Under `helixine.overlay`, set `backgroundColor` and `borderColor` to #RRGGBB or #RRGGBBAA, or leave them blank to follow the theme. The `opacity` multiplier (0–1) affects the background only. Set `blur`, `borderRadius`, `padding`, `margin` and `fontSize` in pixels. Horizontal padding adds four pixels. A font size of zero follows the user-level editor size minus one pixel. To apply changes, run the enable command again and fully restart VS Code. Editing settings alone never modifies the stylesheet.
 
 This command backs up the shared `workbench.desktop.main.css` in extension global storage and adds a CSS block to the installation. It can trigger an integrity warning. Tested on Windows with VS Code 1.151.1. Internal layout changes, themes or updates may affect positioning or remove the patch. Helixine never reinstalls it automatically.
 
@@ -77,7 +91,14 @@ Before disabling or uninstalling, run **Helixine: Remove Experimental Overlay** 
 - **helixine.hints.enabled** controls prefix hints. Existing **helixine.prefixHints** settings still apply until you set the new option.
 - **helixine.hints.delay** defaults to 300 ms. Pause after g, m, Space or Ctrl+W to see commands. Press Esc to cancel.
 - **helixine.hints.position** accepts `bottomRight` (default), `cursor`, `statusBar` and `off`. Hints temporarily overlay code in the active editor, including split views. Short files use compact hints near the last visible line. Placement varies with wrapping, horizontal scrolling and window width. When wrapping is enabled, hints prefer short rows. If no suitable lines are visible, hints appear in the status bar. Hover for the full list.
-- **helixine.configPath** optionally loads common Normal, Select and Insert mappings, cursor shapes, line numbers and search options from a local TOML file. Run **Helixine: Reload Config** after editing it.
+- **helixine.configPath** optionally loads common Normal, Select and Insert mappings, cursor shapes, line numbers and search options from a local TOML file. Saving reloads mappings automatically. If file watching is unavailable, run **Helixine: Reload Config**.
+
+Nested Insert bindings wait up to 500 ms for the next key. For example, this maps jk to Normal mode.
+
+```toml
+[keys.insert.j]
+k = "normal_mode"
+```
 - **helixine.ime.weasel.enabled** enables Windows Weasel input switching. It requires left Shift to toggle English input and is off by default.
 
 Helixine uses VS Code for language features, windows, and undo history. Text objects are based on delimiters and words. There is no bundled syntax parser.

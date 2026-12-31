@@ -46,9 +46,24 @@
 
 ### 实验性固定浮窗
 
-在 Windows 桌面版 VS Code 中按 Ctrl+Shift+P，执行 `Helixine: Enable Experimental Overlay`。确认后保存工作，通过文件菜单退出整个 VS Code，再重新打开。仅重载窗口可能沿用旧样式。保留 `helixine.hints.position` 为 `bottomRight`，按 g 等待 300 毫秒。浮窗以活动 Monaco 编辑区为锚点，短文件也可以在空白区域显示完整菜单。需要显示 VS Code 状态栏。
+以下是用户级设置示例。背景不透明度只影响底色，取值 0 到 1，和颜色自身的 alpha 相乘。颜色可用 `#RRGGBB` 或 `#RRGGBBAA`，留空跟随主题。其余尺寸单位为像素。
 
-浮窗在启用时读取用户级编辑器字体，字号比编辑器小 1px。更换字体或字号后，再次执行启用命令并完全重启 VS Code。
+```json
+{
+  "helixine.overlay.backgroundColor": "#1e2030",
+  "helixine.overlay.opacity": 0.85,
+  "helixine.overlay.blur": 20,
+  "helixine.overlay.borderColor": "#ffffff20",
+  "helixine.overlay.borderRadius": 8,
+  "helixine.overlay.fontSize": 0,
+  "helixine.overlay.padding": 10,
+  "helixine.overlay.margin": 16
+}
+```
+
+字号为 0 时跟随用户级编辑器字号并减 1。左右内边距比上下多 4px。修改这些设置不会自动写入安装目录。要刷新样式，重新执行下面的启用命令并完全重启 VS Code。
+
+在 Windows 桌面版 VS Code 中按 Ctrl+Shift+P，执行 `Helixine: Enable Experimental Overlay`。确认后保存工作，通过文件菜单退出整个 VS Code，再重新打开。仅重载窗口可能沿用旧样式。保留 `helixine.hints.position` 为 `bottomRight`，按 g 等待 300 毫秒。浮窗以活动 Monaco 编辑区为锚点，短文件也可以在空白区域显示完整菜单。需要显示 VS Code 状态栏。
 
 仅在确认启用后才会备份并修改安装目录内的 `workbench.desktop.main.css`。备份保存在扩展的全局存储目录。样式文件由同一安装下的窗口共享，可能触发安装完整性警告。该功能依赖 VS Code 内部布局和 CSS 锚点定位。在当前 Windows 版 1.151.1 测试过，其他版本、主题和布局可能有差异。更新或其他样式扩展覆盖补丁后，重新加载会回到默认提示；不会自动重新注入。
 
@@ -87,6 +102,12 @@
 
 ## 搜索、跳转和窗口
 
+`Space f` 在工作区选文件，`Space F` 从工作目录逐层浏览，`Space b` 选已打开的标签，`Space g` 选 Git 变更。用方向键或 Ctrl+N/P 移动，空格勾选多项，Enter 打开。Ctrl+V 向右分屏，Ctrl+S 向下分屏，Alt+Enter 在后台打开，Ctrl+T 开关编辑器预览，Esc 取消。目录需单独进入。本地文件超过 1 MiB 时跳过预览。没有工作区、没有文件或工作区超过 5000 个候选时，Space f 使用 VS Code 快速打开，按键由宿主接管。
+
+按 Ctrl+W 后，`W` 聚焦上一组，`m` 切换最大化，`=` 均分宽度，`+` 和 `-` 调整当前视图大小。
+
+超过 200 万 UTF-16 单元或 2000 个选区时，按 Enter 才执行正则搜索。单次正则选择或拆分超过 10000 个结果时，请先缩小范围。
+
 | 按键 | 操作 |
 | --- | --- |
 | /、?、n、N | 向前和反向搜索、下一个、上一个。搜索时预览，Esc 取消，回车确认。小写搜索忽略大小写，含大写时区分大小写 |
@@ -108,7 +129,11 @@
 
 ## 冒号命令
 
-`:o`、`:vs` 和 `:hs` 都接受单个路径，支持路径补全、空格及可选的 `:行:列`。例如 `:vs "src/my file.ts:12:3"`。路径不存在时先打开具名草稿，执行 `:w` 才写入磁盘。相对路径按 `:cd` 设置的目录解析，未设置时使用工作区或当前文件目录。
+`:o`、`:vs` 和 `:hs` 支持路径补全，可在同一编辑器组中打开多个文件。含空格的路径用引号括起，末尾可加 `:行:列`。例如，`:vs README.md "src/my file.ts:12:3"` 会在右侧新组打开两个文件，并定位到第二个文件的第 12 行第 3 列。路径不存在时先打开具名草稿，执行 `:w` 才写入磁盘。相对路径按 `:cd` 设置的目录解析，未设置时使用工作区或当前文件目录。
+
+命令行支持参数展开。试试 `:echo "%{buffer_name}:%{cursor_line}:%{cursor_column}"`。行列从 1 开始，列按字素簇计数。`%{selection}` 读取主选区，`%{line_ending}` 读取换行符，`%reg{a}` 读取寄存器，`%u{4E2D}` 得到「中」。双引号允许展开，单引号和反引号保留原文，`%%` 输入百分号。Shell 命令的引号原样交给系统。`%sh{...}` 仅在信任的工作区确认后执行，宏回放禁止 Shell 展开。
+
+输入 `:set `、`:toggle `、`:get ` 后可选择行号、搜索选项及 `cursor-shape.normal`、`cursor-shape.select`、`cursor-shape.insert`。例如 `:toggle cursor-shape.normal block underline`。选项修改只在当前窗口生效。排序、缩进、换行符和语言 ID 也提供参数候选。
 
 在 Normal 或 Select 模式按 `:`，直接输入命令或行号。用方向键浏览最近输入和候选项，回车执行，Esc 取消。按工作区保存最近 12 条普通命令和 24 条搜索。Shell 和 echo 命令不写入持久历史。输入 `:help` 重新查看可用命令。
 
@@ -169,12 +194,12 @@
 - `"ay` 复制到寄存器 a，`"ap` 粘贴。`"+y` 和 `"+p` 使用系统剪贴板。
 - `Q` 开始录制，再按 `Q` 停止。`q` 回放一次，`3q` 回放三次。试试 `Q` → `A` → 输入文字 → `Esc` → `j` → `Q`，然后按 `q` 在下一行重复。
 - `.` 按上次进入插入模式的方式重复连续输入，包括 `i a I A o O c`。`Alt+.` 重复字符查找、配对跳转和方括号导航。
-- 宏与文本寄存器共用本窗口内存。可录制搜索和简单冒号命令，回放仅允许跳行、排序、格式化等部分命令。鼠标移动、跨文件编辑和超出连续输入区的修改不保证重放。搜索框按 Ctrl+r 再按寄存器名可插入内容。
+- 宏与文本寄存器共用本窗口内存。可录制搜索和简单冒号命令，回放仅允许跳行、排序、格式化等部分命令。用 gn、gp、:bn、:bp 等明确切换标签后可以继续回放。不要依赖鼠标切换、弹窗操作或编辑范围外的补全修改。宏和计数重复会在同一文档的历史范围内合并撤销，跨文件修改分别撤销。搜索框按 Ctrl+r 再按寄存器名可插入内容。
 - `u/U` 使用 VS Code 撤销和重做。`Alt+u/Alt+U` 按时间浏览编辑记录，包含撤销后产生的分支。单文档最多保留 64 个状态，总计约 100 万 UTF-16 单元。超过 25.6 万单元或 512 个选区时，按步数跳转回退到宿主撤销与重做，按时间跳转不可用。
 
 ## 可选键位配置
 
-要读取 TOML，请将用户设置 `helixine.configPath` 指向一个本地文件的绝对路径，修改文件后执行命令 `Helixine: Reload Config`。留空时不加载 TOML。支持已接管按键的单键映射和部分命令数组，例如
+要读取 TOML，请将用户设置 `helixine.configPath` 指向一个本地文件的绝对路径，保存会触发重载。若文件监视不可用，可手动执行 `Helixine: Reload Config`。留空时不加载 TOML。支持已接管按键的嵌套映射和部分命令数组。例如下面的 Insert 映射让 jk 返回普通模式，单独按 j 时最多等待约 500 毫秒。
 
 ```toml
 [keys.normal]
@@ -188,6 +213,9 @@ L = "goto_line_end"
 
 [keys.insert]
 "C-h" = "delete_char_backward"
+
+[keys.insert.j]
+k = "normal_mode"
 
 [keys.normal.space]
 x = "select_all"
