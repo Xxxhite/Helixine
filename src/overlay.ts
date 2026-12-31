@@ -79,16 +79,45 @@ function checksum(css: string) {
 }
 
 const presets = {
-  default: { opacity: 1, blur: 14, borderRadius: 6, fontSize: 0, padding: 10, margin: 16 },
-  minimal: { opacity: 0.96, blur: 0, borderRadius: 2, fontSize: 13, padding: 6, margin: 10 },
-  glass: { opacity: 0.72, blur: 24, borderRadius: 14, fontSize: 15, padding: 12, margin: 18 },
-  classic: { opacity: 1, blur: 10, borderRadius: 0, fontSize: 16, padding: 8, margin: 4 },
+  default: {
+    opacity: 1,
+    blur: 14,
+    borderRadius: 6,
+    fontSize: 0,
+    padding: 10,
+    margin: 16,
+  },
+  minimal: {
+    opacity: 0.96,
+    blur: 0,
+    borderRadius: 2,
+    fontSize: 13,
+    padding: 6,
+    margin: 10,
+  },
+  glass: {
+    opacity: 0.72,
+    blur: 24,
+    borderRadius: 14,
+    fontSize: 15,
+    padding: 12,
+    margin: 18,
+  },
+  classic: {
+    opacity: 1,
+    blur: 10,
+    borderRadius: 0,
+    fontSize: 16,
+    padding: 8,
+    margin: 4,
+  },
 };
 
 // The stylesheet is shared across workspaces. Only use user-level settings.
 function overlayBlock() {
   const style = v.workspace.getConfiguration("helixine.overlay");
-  const name = style.inspect<keyof typeof presets>("preset")?.globalValue ?? "default";
+  const name =
+    style.inspect<keyof typeof presets>("preset")?.globalValue ?? "default";
   if (!Object.hasOwn(presets, name)) throw Error("Invalid overlay preset");
   const preset = presets[name];
   function number(key: keyof typeof preset, max: number) {
@@ -198,36 +227,130 @@ function withoutOverlay(source: string) {
   );
 }
 
-export async function updateOverlay(enable: boolean, storage: string) {
-  const source = await readFile(stylesheet, "utf8");
-  const clean = withoutOverlay(source);
-  const result = enable ? clean + overlayBlock() : clean;
-  if (result === source) return;
+async function replaceFile(
+  path: string,
+  source: string,
+  result: string,
+  storage: string,
+) {
+  if (source === result) return;
   const id = randomUUID();
-  if (enable) {
-    await mkdir(storage, { recursive: true });
-    await writeFile(join(storage, "workbench-" + id + ".css.bak"), source, {
-      flag: "wx",
-    });
-  }
-  const temp = stylesheet + "." + id + ".tmp";
-  const { mode } = await stat(stylesheet);
+  const suffix = path === stylesheet ? ".css" : ".html";
+  await mkdir(storage, { recursive: true });
+  await writeFile(join(storage, "workbench-" + id + suffix + ".bak"), source, {
+    flag: "wx",
+  });
+  const temp = path + "." + id + ".tmp";
+  const { mode } = await stat(path);
   try {
     await writeFile(temp, result, { flag: "wx", mode });
-    if ((await readFile(stylesheet, "utf8")) !== source)
-      throw Error("The stylesheet changed. Please retry.");
-    await rename(temp, stylesheet);
+    if ((await readFile(path, "utf8")) !== source)
+      throw Error("The workbench file changed. Please retry.");
+    await rename(temp, path);
   } finally {
     await unlink(temp).catch(() => {});
+  }
+}
+
+// Only version the existing link. Preserve other extensions' workbench patches.
+async function versionLink(enable: boolean, storage: string) {
+  for (const host of ["electron-browser", "electron-sandbox"]) {
+    const path = join(
+      v.env.appRoot,
+      "out/vs/code",
+      host,
+      "workbench/workbench.html",
+    );
+    let html: string;
+    try {
+      html = await readFile(path, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    const link =
+      /(<link\b[^>]*?\shref="\.\.\/\.\.\/\.\.\/workbench\/workbench\.desktop\.main\.css)(?:\?helixine=[a-f0-9-]{36})?"/g;
+    if (html.match(link)?.length !== 1) return false;
+    const query = enable ? "?helixine=" + randomUUID() : "";
+    await replaceFile(
+      path,
+      html,
+      html.replace(link, "$1" + query + '"'),
+      storage,
+    );
+    return true;
+  }
+  return false;
+}
+
+export async function updateOverlay(
+  enable: boolean,
+  storage: string,
+  refresh = false,
+) {
+  const source = await readFile(stylesheet, "utf8");
+  const clean = withoutOverlay(source);
+  if (refresh && clean === source)
+    throw Error(
+      "Overlay styles are missing. Run Helixine: Enable Experimental Overlay.",
+    );
+  const result = enable ? clean + overlayBlock() : clean;
+  await replaceFile(stylesheet, source, result, storage);
+  if (enable && !refresh) return false;
+  try {
+    return await versionLink(enable, storage);
+  } catch (error) {
+    // Do not leave the stylesheet half-updated if the HTML write fails.
+    await replaceFile(stylesheet, result, source, storage);
+    throw error;
   }
 }
 
 export async function registerOverlay(
   context: v.ExtensionContext,
   activate: (enabled: boolean) => void,
+  hideHints: () => void,
 ) {
   const key = "overlayStylesheet";
   let busy = false;
+  let enabled = false;
+  let prompting = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  async function promptRefresh() {
+    if (!enabled || prompting || busy) return;
+    prompting = true;
+    try {
+      const action = "Apply and Reload";
+      hideHints();
+      const choice = await v.window.showInformationMessage(
+        "Helixine: Overlay settings changed. Update shared VS Code CSS and its HTML link?",
+        action,
+      );
+      if (choice !== action || !enabled || busy) return;
+      busy = true;
+      try {
+        const reload = await updateOverlay(
+          true,
+          context.globalStorageUri.fsPath,
+          true,
+        );
+        if (reload) {
+          await v.commands.executeCommand("workbench.action.reloadWindow");
+        } else {
+          void v.window.showInformationMessage(
+            "Helixine: Styles updated. Fully restart VS Code to refresh this workbench layout.",
+          );
+        }
+      } finally {
+        busy = false;
+      }
+    } catch (error) {
+      if (!(error instanceof v.CancellationError))
+        void v.window.showErrorMessage("Helixine overlay: " + String(error));
+    } finally {
+      prompting = false;
+    }
+  }
   async function change(enable: boolean) {
     if (busy) return;
     busy = true;
@@ -235,7 +358,7 @@ export async function registerOverlay(
       const action = enable ? "Enable Overlay" : "Remove Overlay";
       const detail = enable
         ? "This experimental feature modifies the shared VS Code stylesheet and may trigger an installation integrity warning. A backup will be saved. Remove the overlay before uninstalling Helixine."
-        : "This removes only Helixine's CSS from this VS Code installation.";
+        : "This removes Helixine's CSS and its stylesheet link version from this VS Code installation.";
       const approved = await v.window.showWarningMessage(
         "Helixine: " + action + "?",
         { modal: true, detail: detail + "\n\n" + stylesheet },
@@ -244,6 +367,7 @@ export async function registerOverlay(
       if (approved !== action) return;
       await updateOverlay(enable, context.globalStorageUri.fsPath);
       await context.globalState.update(key, enable ? stylesheet : undefined);
+      enabled = enable;
       if (!enable) activate(false);
       void v.window.showInformationMessage(
         "Helixine: Save your work, exit VS Code completely, then reopen it to apply the change. Reload Window may reuse cached styles.",
@@ -255,6 +379,17 @@ export async function registerOverlay(
     }
   }
   context.subscriptions.push(
+    v.workspace.onDidChangeConfiguration((event) => {
+      if (!enabled || !event.affectsConfiguration("helixine.overlay")) return;
+      clearTimeout(timer);
+      timer = setTimeout(promptRefresh, 650);
+    }),
+    {
+      dispose: () => {
+        enabled = false;
+        clearTimeout(timer);
+      },
+    },
     v.commands.registerCommand("helixine.enableOverlay", () => change(true)),
     v.commands.registerCommand("helixine.removeOverlay", () => change(false)),
   );
@@ -264,6 +399,7 @@ export async function registerOverlay(
       const text = await readFile(stylesheet, "utf8");
       if (busy || context.globalState.get(key) !== saved) return;
       if (withoutOverlay(text) !== text) {
+        enabled = true;
         activate(true);
       } else {
         await context.globalState.update(key, undefined);

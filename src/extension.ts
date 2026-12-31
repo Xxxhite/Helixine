@@ -289,10 +289,14 @@ export async function activate(context: v.ExtensionContext) {
     .catch((error) => {
       console.warn("Helixine: startup configuration failed", error);
     });
-  void registerOverlay(context, (enabled) => {
-    display.setOverlay(enabled);
-    if (prefix) showMode();
-  });
+  void registerOverlay(
+    context,
+    (enabled) => {
+      display.setOverlay(enabled);
+      if (prefix) showMode();
+    },
+    () => display.hideHints(),
+  );
   await ready;
 }
 

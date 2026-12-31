@@ -55,7 +55,7 @@ Search for `@ext:Xxxhite.helixine` in VS Code Settings.
 | `helixine.ime.weasel.enabled` | Enable Weasel switching with left Shift on Windows (off by default) |
 | `helixine.configPath` | Load supported Helix keybindings and editor options from a local TOML file |
 
-Standard hints work out of the box. The optional [experimental overlay](docs/guide.en.md#experimental-overlay) pins hints to the bottom-right corner even in short files. It is off by default. Enabling it backs up and modifies the shared VS Code stylesheet and may trigger an integrity warning. Before disabling or uninstalling Helixine, run `Helixine: Remove Experimental Overlay` and fully restart VS Code.
+Standard hints work out of the box. The optional [experimental overlay](docs/guide.en.md#experimental-overlay) pins hints to the bottom-right corner even in short files. It is off by default. Enabling it backs up and modifies the shared VS Code stylesheet. Apply and Reload also updates its HTML link. These changes may trigger an integrity warning. Before disabling or uninstalling Helixine, run `Helixine: Remove Experimental Overlay` and fully restart VS Code.
 
 ## Differences from Helix
 

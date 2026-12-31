@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- Apply experimental overlay settings from a single notification. The action updates the shared CSS and its HTML link, then reloads the current window.
+
 ## 1.9.0
 
 - Choose Default, Minimal, Glass or Classic with `helixine.overlay.preset`. All four follow the theme and respect individual appearance settings.
