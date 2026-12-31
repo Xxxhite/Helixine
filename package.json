@@ -7,7 +7,7 @@
     "type": "git",
     "url": "https://github.com/Xxxhite/Helixine.git"
   },
-  "version": "1.2.3",
+  "version": "1.8.0",
   "description": "Selection-first modal editing for VS Code",
   "engines": {
     "vscode": "^1.95.0"
@@ -42,6 +42,68 @@
     "configuration": {
       "title": "Helixine",
       "properties": {
+        "helixine.overlay.opacity": {
+          "type": "number",
+          "scope": "application",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Background opacity multiplier. Text stays opaque. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.blur": {
+          "type": "integer",
+          "scope": "application",
+          "default": 14,
+          "minimum": 0,
+          "maximum": 64,
+          "description": "Backdrop blur radius in pixels. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.borderRadius": {
+          "type": "integer",
+          "scope": "application",
+          "default": 6,
+          "minimum": 0,
+          "maximum": 48,
+          "description": "Corner radius in pixels. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.fontSize": {
+          "type": "integer",
+          "scope": "application",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 64,
+          "description": "Font size in pixels. Zero follows the editor size minus one. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.padding": {
+          "type": "integer",
+          "scope": "application",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 48,
+          "description": "Vertical padding in pixels. Horizontal padding adds four pixels. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.margin": {
+          "type": "integer",
+          "scope": "application",
+          "default": 16,
+          "minimum": 0,
+          "maximum": 128,
+          "description": "Distance from the editor edges in pixels. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.backgroundColor": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "pattern": "^(?:#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)?$",
+          "description": "Background color (#RRGGBB or #RRGGBBAA). Leave empty for the theme. Reapply the experimental overlay and fully restart VS Code."
+        },
+        "helixine.overlay.borderColor": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "pattern": "^(?:#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)?$",
+          "description": "Border color (#RRGGBB or #RRGGBBAA). Leave empty for the theme. Reapply the experimental overlay and fully restart VS Code."
+        },
         "helixine.configPath": {
           "type": "string",
           "scope": "application",

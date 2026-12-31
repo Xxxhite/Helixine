@@ -7,7 +7,7 @@ import {
   stat,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import * as v from "vscode";
 
 const begin = "/* Helixine overlay: begin */";
@@ -60,13 +60,55 @@ ${begin}
 ${end}
 `;
 
+function checksum(css: string) {
+  return createHash("sha256").update(css).digest("hex");
+}
+
 // The stylesheet is shared across workspaces. Only use user-level settings.
 function overlayBlock() {
+  const style = v.workspace.getConfiguration("helixine.overlay");
+  function number(key: string, fallback: number, max: number) {
+    const value = style.inspect<number>(key)?.globalValue ?? fallback;
+    if (
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > max ||
+      (key !== "opacity" && !Number.isInteger(value))
+    )
+      throw Error("Invalid overlay " + key);
+    return value;
+  }
+  function color(key: string, fallback: string) {
+    const value = style.inspect<string>(key)?.globalValue;
+    if (!value) return fallback;
+    if (
+      typeof value !== "string" ||
+      !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value)
+    )
+      throw Error("Invalid overlay " + key);
+    return value;
+  }
+  const margin = number("margin", 16, 128);
+  const padding = number("padding", 10, 48);
+  const opacity = number("opacity", 1, 1);
+  const blur = number("blur", 14, 64);
+  const radius = number("borderRadius", 6, 48);
+  const border = color("borderColor", "var(--vscode-widget-border, #8888)");
+  const base = color(
+    "backgroundColor",
+    "var(--vscode-editorWidget-background)",
+  );
+  const background =
+    opacity === 1
+      ? base
+      : "color-mix(in srgb, " + base + " " + opacity * 100 + "%, transparent)";
   const editor = v.workspace.getConfiguration("editor");
   const family = editor.inspect<string>("fontFamily");
   const size = editor.inspect<number>("fontSize");
   const pixels = size?.globalValue ?? size?.defaultValue ?? 14;
-  const fontSize = Number.isFinite(pixels) ? Math.max(1, pixels - 1) : 14;
+  const fontSize =
+    number("fontSize", 0, 64) ||
+    (Number.isFinite(pixels) ? Math.max(1, pixels - 1) : 14);
   const names = (family?.globalValue ?? family?.defaultValue ?? "")
     .split(",")
     .map((name) => name.trim().replace(/^(['"])(.*)\1$/, "$2"))
@@ -74,13 +116,35 @@ function overlayBlock() {
     .filter((name) => name !== "monospace")
     .map((name) => `"${name}"`);
   names.push("monospace");
-  return template.replace(
-    originalFont,
-    `font: ${fontSize}px/1.5 ${names.join(", ")} !important;`,
+  const css = template
+    .replace(
+      originalFont,
+      `font: ${fontSize}px/1.5 ${names.join(", ")} !important;`,
+    )
+    .replaceAll("+ 16px)", "+ " + margin + "px)")
+    .replaceAll("- 32px)", "- " + margin * 2 + "px)")
+    .replace(
+      "padding: 10px 14px",
+      "padding: " + padding + "px " + (padding + 4) + "px",
+    )
+    .replace("border-radius: 6px", "border-radius: " + radius + "px")
+    .replace("var(--vscode-widget-border, #8888)", border)
+    .replace("blur(14px)", "blur(" + blur + "px)")
+    .replace(
+      "background: var(--vscode-editorWidget-background);",
+      "background: transparent !important;",
+    )
+    .replaceAll("var(--vscode-editorWidget-background)", background);
+  return css.replace(
+    begin,
+    begin + "\n/* style " + checksum(css.trim()) + " */",
   );
 }
 
 function isOverlay(value: string) {
+  const marker = /\n\/\* style ([0-9a-f]{64}) \*\//.exec(value);
+  if (marker) return checksum(value.replace(marker[0], "")) === marker[1];
+  // Accept unmodified 1.2.x overlays so users can update or remove them.
   return (
     value.replace(
       /font: \d+(?:\.\d+)?px\/1\.5 (?:"[\p{L}\p{M}\p{N} ._-]+", )*monospace !important;/u,

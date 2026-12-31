@@ -1,3 +1,49 @@
+function overlaySettings() {
+  const settings = {};
+  for (const [key, initial, minimum, maximum, description] of [
+    ["opacity", 1, 0, 1, "Background opacity multiplier. Text stays opaque."],
+    ["blur", 14, 0, 64, "Backdrop blur radius in pixels."],
+    ["borderRadius", 6, 0, 48, "Corner radius in pixels."],
+    [
+      "fontSize",
+      0,
+      0,
+      64,
+      "Font size in pixels. Zero follows the editor size minus one.",
+    ],
+    [
+      "padding",
+      10,
+      0,
+      48,
+      "Vertical padding in pixels. Horizontal padding adds four pixels.",
+    ],
+    ["margin", 16, 0, 128, "Distance from the editor edges in pixels."],
+  ]) {
+    settings["helixine.overlay." + key] = {
+      type: key === "opacity" ? "number" : "integer",
+      scope: "application",
+      default: initial,
+      minimum,
+      maximum,
+      description:
+        description +
+        " Reapply the experimental overlay and fully restart VS Code.",
+    };
+  }
+  for (const key of ["backgroundColor", "borderColor"]) {
+    settings["helixine.overlay." + key] = {
+      type: "string",
+      scope: "application",
+      default: "",
+      pattern: "^(?:#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)?$",
+      description:
+        (key === "backgroundColor" ? "Background" : "Border") +
+        " color (#RRGGBB or #RRGGBBAA). Leave empty for the theme. Reapply the experimental overlay and fully restart VS Code.",
+    };
+  }
+  return settings;
+}
 const { devDependencies } = require("./package.json");
 const base = "abcdefghijklmnopqrstuvwxyz0123456789`-=[]\\;',./";
 const shift = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ)!@#$%^&*(~_+{}|:"<>?';
@@ -172,7 +218,7 @@ const manifest = {
   publisher: "Xxxhite",
   license: "MIT",
   repository: { type: "git", url: "https://github.com/Xxxhite/Helixine.git" },
-  version: "1.2.3",
+  version: "1.8.0",
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],
@@ -193,6 +239,7 @@ const manifest = {
     configuration: {
       title: "Helixine",
       properties: {
+        ...overlaySettings(),
         "helixine.configPath": {
           type: "string",
           scope: "application",
