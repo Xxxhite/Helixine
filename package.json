@@ -2,6 +2,7 @@
   "name": "helixine",
   "displayName": "Helixine — Helix for VS Code",
   "publisher": "Xxxhite",
+  "icon": "icon.png",
   "license": "MIT",
   "repository": {
     "type": "git",

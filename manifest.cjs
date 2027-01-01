@@ -216,6 +216,7 @@ const manifest = {
   name: "helixine",
   displayName: "Helixine — Helix for VS Code",
   publisher: "Xxxhite",
+  icon: "icon.png",
   license: "MIT",
   repository: { type: "git", url: "https://github.com/Xxxhite/Helixine.git" },
   version: "1.8.0",
