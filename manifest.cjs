@@ -219,7 +219,7 @@ const manifest = {
   icon: "icon.png",
   license: "MIT",
   repository: { type: "git", url: "https://github.com/Xxxhite/Helixine.git" },
-  version: "1.8.0",
+  version: require("./package.json").version,
   description: "Selection-first modal editing for VS Code",
   engines: { vscode: "^1.95.0" },
   categories: ["Keymaps"],

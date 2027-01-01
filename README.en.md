@@ -1,4 +1,4 @@
-# Helixine
+# <img src="icon.png" width="40" height="40" align="absmiddle" alt=""> Helixine
 
 **[Helix](https://helix-editor.com/)-style modal editing for Visual Studio Code.**
 

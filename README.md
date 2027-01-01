@@ -1,4 +1,4 @@
-# Helixine
+# <img src="icon.png" width="40" height="40" align="absmiddle" alt=""> Helixine
 
 **在 VS Code 里用 [Helix](https://helix-editor.com/) 的方式编辑文本。**
 

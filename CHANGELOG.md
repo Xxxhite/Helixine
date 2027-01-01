@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- Added the new rounded bracket icon to the extension and both READMEs. Keybindings and settings are unchanged.
+
 ## 1.11.0
 
 - Toggle the experimental overlay with `helixine.overlay.enabled` or the existing commands. Confirm to apply the change and reload the current window. Cancel to keep the previous state.
