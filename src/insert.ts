@@ -1,6 +1,6 @@
 import { markBoundary } from "./timeline";
 import * as v from "vscode";
-import { Span, bounds, step } from "./core";
+import { Span, bounds } from "./core";
 import { plan, span } from "./objects";
 
 export async function openLines(
@@ -10,7 +10,6 @@ export async function openLines(
   count: number,
 ) {
   const doc = editor.document;
-  const text = doc.getText();
   const eol = doc.eol === v.EndOfLine.CRLF ? "\r\n" : "\n";
 
   const edits = [];
@@ -19,7 +18,7 @@ export async function openLines(
   for (const selection of spans) {
     const [start, end] = bounds(selection);
     const line = doc.lineAt(
-      doc.positionAt(below && end > start ? step(text, end, -1) : start),
+      doc.positionAt(below && end > start ? end - 1 : start),
     );
 
     const indent = line.text.slice(0, line.firstNonWhitespaceCharacterIndex);

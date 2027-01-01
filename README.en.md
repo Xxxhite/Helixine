@@ -62,9 +62,19 @@ Search for `@ext:Xxxhite.helixine` in VS Code Settings.
 
 ### Fixed hint overlay (experimental)
 
-Standard hints work out of the box. The optional overlay pins the menu to the bottom-right corner of the active editor, even in a one-line file. Keep the status bar visible and leave `helixine.hints.position` at `bottomRight` (the default).
+The overlay pins hints to the bottom-right corner of the active editor, even in a one-line file. Long menus scroll.
 
-Turn on `helixine.overlay.enabled` in User Settings and select **Enable and Reload**. The overlay is off by default. Pause after pressing `g` to see the menu. Choose a style with `helixine.overlay.preset`.
+The overlay is off by default. Turn on `helixine.overlay.enabled` in User Settings and select **Enable and Reload**. Keep the status bar visible and leave `helixine.hints.position` at `bottomRight`.
+
+In Normal mode, press `Ctrl+W` and pause to see the Window menu. Press `s` to split below, `v` to split right, or `Esc` to cancel.
+
+![The Window menu lists split commands in the bottom-right corner of the editor](docs/images/overlay-window.png)
+
+Press `"` to preview registers. To try the example below, place the cursor on `notes`, press `miw` to select the word, then `"ay` to copy it into register `a`. Repeat with `miw` and `"by` on `about`. In Insert mode, press `Ctrl+R` then `a` to insert `notes`. Clipboard registers show labels only.
+
+![Register a contains notes and register b contains about](docs/images/overlay-registers.png)
+
+Choose a style with `helixine.overlay.preset`. Both screenshots use `minimal`.
 
 | Preset | Appearance |
 | --- | --- |

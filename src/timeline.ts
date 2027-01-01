@@ -68,6 +68,7 @@ export function checkpoint(editor: v.TextEditor, group?: symbol) {
   }
   if (
     doc.isClosed ||
+    doc.lineCount > 256001 ||
     doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end) > 256000 ||
     editor.selections.length > 512
   ) {

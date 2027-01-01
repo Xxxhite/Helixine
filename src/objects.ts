@@ -1,4 +1,3 @@
-import { increment } from "./increment";
 import { Span, bounds, step } from "./core";
 
 export type Range = { start: number; end: number };
@@ -230,6 +229,7 @@ export function transform(text: string, key: string, amount: number) {
   if (key === "\x60") return text.toLowerCase();
   if (key === "alt+\x60") return text.toUpperCase();
   if (key === "J") return text.replace(/[ \t]*\r?\n[ \t]*/g, " ");
+  const { increment }: typeof import("./increment") = require("./increment");
   return increment(text, key === "ctrl+a" ? amount : -amount);
 }
 

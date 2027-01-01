@@ -62,9 +62,19 @@ Helixine 是一款轻量的模态编辑扩展。它沿用 Helix 的操作顺序�
 
 ### 固定按键提示浮窗（实验性）
 
-普通按键提示默认可用。开启固定浮窗后，即使文件只有一行，按 `g` 等待片刻，菜单也会出现在当前编辑器右下角。请保持状态栏可见，并将 `helixine.hints.position` 设为 `bottomRight`（默认值）。
+固定浮窗跟随当前编辑器的右下角，即使文件只有一行，菜单也会出现在同一位置。长菜单可滚动。
 
-在用户设置中打开 `helixine.overlay.enabled`（默认关闭），点击 **Enable and Reload**。用 `helixine.overlay.preset` 选择外观。
+浮窗默认关闭。在用户设置中打开 `helixine.overlay.enabled`，点击 **Enable and Reload**。保持状态栏可见，并将 `helixine.hints.position` 设为 `bottomRight`。
+
+在普通模式按 `Ctrl+W`，稍等片刻就能看到窗口菜单。接着按 `s` 向下分屏，按 `v` 向右分屏，或按 `Esc` 取消。
+
+![Ctrl+W 后，当前编辑器右下角显示窗口操作和对应按键](docs/images/overlay-window.png)
+
+按 `"` 可以预览寄存器。图中先在 `notes` 上按 `miw` 选中单词，再按 `"ay` 复制到寄存器 `a`。同样用 `miw` 和 `"by` 保存 `about`。在插入模式按 `Ctrl+R` 再按 `a`，即可插入 `notes`。系统剪贴板只显示名称。
+
+![寄存器 a 和 b 分别保存了 notes 和 about](docs/images/overlay-registers.png)
+
+用 `helixine.overlay.preset` 选择外观。上图使用 `minimal`。
 
 | 预设 | 外观 |
 | --- | --- |

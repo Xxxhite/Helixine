@@ -1,6 +1,5 @@
 import * as v from "vscode";
 import { displayColumn, Mode } from "./core";
-import { hintLines } from "./hints";
 
 const hints: Record<string, string[]> = {
   g: [
@@ -131,6 +130,12 @@ function statusItem(
 }
 
 export class ModeDisplay {
+  private idleMode?: Mode;
+
+  invalidateSettings() {
+    this.idleMode = undefined;
+  }
+
   private modeItem?: v.StatusBarItem;
   private keys?: v.StatusBarItem;
   private keysVisible = false;
@@ -163,6 +168,10 @@ export class ModeDisplay {
     registers: ReadonlyMap<string, string[]>,
     pattern: string,
   ) {
+    // Ordinary motions leave both the mode and the empty key sequence unchanged.
+    const idle = !count && !prefix && !custom && !register && !recording;
+    if (idle && this.idleMode === mode) return;
+    this.idleMode = idle ? mode : undefined;
     const config = v.workspace.getConfiguration("helixine");
     this.modeItem = statusItem(
       this.modeItem,
@@ -236,18 +245,22 @@ export class ModeDisplay {
         ? ["Replace surround", "Type the new delimiter"]
         : hints[prefix];
     if (!fallback) return;
-    const lines =
-      config.get<string>("hints.detail") === "compact"
-        ? fallback
-        : hintLines(prefix, registers, pattern);
-    this.pending = { editor, lines, position, fallback };
+    const show = () => {
+      this.timer = undefined;
+      const lines =
+        config.get<string>("hints.detail") === "compact"
+          ? fallback
+          : (require("./hints") as typeof import("./hints")).hintLines(
+              prefix,
+              registers,
+              pattern,
+            );
+      this.pending = { editor, lines, position, fallback };
+      this.render();
+    };
     const delay = visible ? 0 : config.get<number>("hints.delay", 300);
-    if (!delay) this.render();
-    else
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
-        this.render();
-      }, delay);
+    if (delay) this.timer = setTimeout(show, delay);
+    else show();
   }
 
   reposition(editor: v.TextEditor) {
@@ -402,9 +415,9 @@ export class ModeDisplay {
   }
 
   hideHints() {
-    if (!this.pending) return;
     clearTimeout(this.timer);
     this.timer = undefined;
+    if (!this.pending) return;
     this.pending = undefined;
     this.overlayBar?.hide();
     this.decoration?.dispose();

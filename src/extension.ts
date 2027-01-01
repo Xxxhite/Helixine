@@ -17,7 +17,7 @@ import { WordLabels } from "./labels";
 
 import { Span, Mode, bounds, cursor, move, step, graphemeCount } from "./core";
 import { WeaselInput } from "./weasel";
-import { commandLine, Numbers, loadCommands } from "./commands";
+import type { Numbers } from "./commands";
 import { pipes, pipe } from "./shell";
 import { plan, pair, normalize } from "./objects";
 import { advanced } from "./editing";
@@ -91,6 +91,17 @@ function showMode() {
   );
 }
 let lineNumbers: Numbers | undefined;
+let commandState: v.Memento;
+let loadedCommands: typeof import("./commands") | undefined;
+function commandLine(
+  ...args: Parameters<typeof import("./commands").commandLine>
+) {
+  if (!loadedCommands) {
+    loadedCommands = require("./commands") as typeof import("./commands");
+    loadedCommands.loadCommands(commandState);
+  }
+  return loadedCommands.commandLine(...args);
+}
 const commands = {
   setSelections,
   registers,
@@ -164,6 +175,7 @@ async function change(
   ]);
 }
 export async function activate(context: v.ExtensionContext) {
+  commandState = context.workspaceState;
   weasel = new WeaselInput(context, () => mode);
   context.subscriptions.push(
     display,
@@ -211,7 +223,10 @@ export async function activate(context: v.ExtensionContext) {
         void reload().then(refresh);
       if (event.affectsConfiguration("helixine.ime.weasel.enabled"))
         weasel.configure();
-      if (event.affectsConfiguration("helixine")) refresh();
+      if (event.affectsConfiguration("helixine")) {
+        display.invalidateSettings();
+        refresh();
+      }
     }),
     v.commands.registerCommand("helixine.key", (key: string) => {
       const editor = v.window.activeTextEditor;
@@ -282,7 +297,6 @@ export async function activate(context: v.ExtensionContext) {
   // Enable keybindings before waiting for optional configuration or UI files.
   const ready = v.commands.executeCommand("setContext", "helixine.mode", mode);
   refresh();
-  loadCommands(context.workspaceState);
   loadSearch(context.workspaceState);
   weasel.configure();
   // Preserve custom mappings even when the first key arrives during TOML loading.
@@ -760,6 +774,38 @@ async function dispatch(
     return apply([
       { anchor: 0, head: offset(doc.lineAt(doc.lineCount - 1).range.end) },
     ]);
+  // Work on whole nearby lines. If a motion reaches a slice boundary,
+  // retry on the complete document so counts and blank lines stay correct.
+  if (spans.length === 1 && /^[wWbBeExX;]$/.test(key) && doc.lineCount > 1000) {
+    const selection = editor.selection;
+    if (selection.end.line - selection.start.line <= 8) {
+      const first = Math.max(0, selection.start.line - 2);
+      const last = Math.min(doc.lineCount - 1, selection.end.line + 2);
+      const range = new v.Range(
+        doc.lineAt(first).range.start,
+        doc.lineAt(last).range.end,
+      );
+      const origin = offset(range.start);
+      const slice = doc.getText(range);
+      const local = {
+        anchor: spans[0].anchor - origin,
+        head: spans[0].head - origin,
+      };
+      const moved =
+        key === ";"
+          ? point(cursor(slice, local))
+          : move(slice, local, key, times, mode === "select");
+      const [left, right] = bounds(moved);
+      if (
+        (first === 0 || left > 0) &&
+        (last === doc.lineCount - 1 || right < slice.length)
+      ) {
+        return apply([
+          { anchor: moved.anchor + origin, head: moved.head + origin },
+        ]);
+      }
+    }
+  }
   const text = documentText(doc);
   const version = doc.version;
   const current = () =>

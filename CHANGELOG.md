@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- Load colon commands, numeric edits and detailed hints on demand. Quick key sequences skip building menus, and ordinary motions skip redundant status bar updates.
+- Read nearby lines for common single-selection word and line motions in large files. Opening a line no longer requires a full text copy to locate the insertion point.
+- Added Window and register overlay examples to both READMEs. Screenshots load from GitHub to keep the VSIX small.
+
 ## 1.13.0
 
 - Expanded all 21 prefix hints with aligned keys, separate split directions and step-by-step surround prompts. Choose `helixine.hints.detail: compact` for shorter hints.
