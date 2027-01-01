@@ -34,7 +34,9 @@ Helixine 是一款轻量的模态编辑扩展。它沿用 Helix 的操作顺序�
 
 ![按下 gw 后，findRoute 旁显示跳转标签 ac](docs/images/word-jump.png)
 
-忘了下一键时，按下 `g`、`m`、`Space` 或 `Ctrl+W` 后稍等片刻，Helixine 会列出可用操作。输入 `:help` 可以浏览冒号命令。
+忘了下一键时，按下 `g`、`m`、`Space` 或 `Ctrl+W` 后稍等片刻，Helixine 会分列显示按键和操作。例如，`Ctrl+W` 后按 `f` 在下方打开选中的文件路径，按 `F` 在右侧打开。输入 `:help` 可以浏览冒号命令。
+
+按 `"` 选择寄存器，或在插入模式按 `Ctrl+R` 插入寄存器内容。稍等即可预览已保存的文本和宏。系统剪贴板只显示名称。
 
 ## 更多编辑功能
 
@@ -54,6 +56,7 @@ Helixine 是一款轻量的模态编辑扩展。它沿用 Helix 的操作顺序�
 | `helixine.smartLineNumbers` | 普通和选择模式显示相对行号，插入模式显示绝对行号 |
 | `helixine.hints.position` | 在编辑区右下方、光标附近或状态栏显示按键提示，也可关闭 |
 | `helixine.hints.delay` | 等待多久再显示提示，默认 300 毫秒 |
+| `helixine.hints.detail` | 默认 `full` 显示详细提示，`compact` 精简菜单并隐藏寄存器内容 |
 | `helixine.ime.weasel.enabled` | 启用小狼毫中英文切换，默认关闭，需要左 Shift 切换功能 |
 | `helixine.configPath` | 指向本地 TOML 文件，保存后自动重载。支持部分 Helix 键位、插入模式组合键和编辑器选项 |
 

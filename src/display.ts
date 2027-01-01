@@ -1,5 +1,6 @@
 import * as v from "vscode";
 import { displayColumn, Mode } from "./core";
+import { hintLines } from "./hints";
 
 const hints: Record<string, string[]> = {
   g: [
@@ -78,7 +79,7 @@ const hints: Record<string, string[]> = {
   "ctrl+w": [
     "Window",
     "v/s Split right/down",
-    "f/F Open path in split",
+    "f/F Open below/right",
     "n   New split",
     "hjkl Focus group",
     "w/W Next/previous",
@@ -139,7 +140,12 @@ export class ModeDisplay {
 
   private decoration?: v.TextEditorDecorationType;
   private timer?: ReturnType<typeof setTimeout>;
-  private pending?: { editor: v.TextEditor; lines: string[]; position: string };
+  private pending?: {
+    editor: v.TextEditor;
+    lines: string[];
+    position: string;
+    fallback: string[];
+  };
 
   setOverlay(enabled: boolean) {
     this.hideHints();
@@ -154,6 +160,8 @@ export class ModeDisplay {
     register: string,
     recording: string,
     replaying: boolean,
+    registers: ReadonlyMap<string, string[]>,
+    pattern: string,
   ) {
     const config = v.workspace.getConfiguration("helixine");
     this.modeItem = statusItem(
@@ -223,12 +231,16 @@ export class ModeDisplay {
       )
     )
       return;
-    const lines =
+    const fallback =
       prefix.startsWith("mr") && prefix.length > 2
         ? ["Replace surround", "Type the new delimiter"]
         : hints[prefix];
-    if (!lines) return;
-    this.pending = { editor, lines, position };
+    if (!fallback) return;
+    const lines =
+      config.get<string>("hints.detail") === "compact"
+        ? fallback
+        : hintLines(prefix, registers, pattern);
+    this.pending = { editor, lines, position, fallback };
     const delay = visible ? 0 : config.get<number>("hints.delay", 300);
     if (!delay) this.render();
     else
@@ -249,7 +261,7 @@ export class ModeDisplay {
 
   private render() {
     if (!this.pending) return;
-    const { editor, lines, position } = this.pending;
+    const { editor, lines, position, fallback } = this.pending;
     if (editor !== v.window.activeTextEditor) return this.hideHints();
     if (this.overlayEnabled && position === "bottomRight") {
       this.overlayBar ??= statusItem(
@@ -269,7 +281,7 @@ export class ModeDisplay {
     }
     if (
       position !== "statusBar" &&
-      this.draw(editor, lines, position === "cursor")
+      this.draw(editor, lines, position === "cursor", fallback)
     ) {
       this.hintBar?.hide();
       return;
@@ -283,7 +295,7 @@ export class ModeDisplay {
       "right",
       10001,
     );
-    const summary = lines
+    const summary = fallback
       .slice(1, 4)
       .map((line) => line.replace(/ +/g, " "))
       .join(" · ");
@@ -292,7 +304,12 @@ export class ModeDisplay {
     this.hintBar.show();
   }
 
-  private draw(editor: v.TextEditor, lines: string[], nearCursor: boolean) {
+  private draw(
+    editor: v.TextEditor,
+    lines: string[],
+    nearCursor: boolean,
+    fallback: string[],
+  ) {
     const cursor = editor.selection.active;
     const visible = editor.visibleRanges;
     const area = nearCursor
@@ -346,9 +363,11 @@ export class ModeDisplay {
     if (!below) rows.reverse();
     if (!rows.length) return false;
     const compact = rows.length < lines.length;
-    const menu = compact
-      ? compactHints(lines, rows.length, groups > 1 ? 28 : 42)
-      : lines;
+    const short = compact && fallback.length > 2 ? fallback : lines;
+    const menu =
+      rows.length < short.length
+        ? compactHints(short, rows.length, groups > 1 ? 28 : 42)
+        : short;
     const width = Math.max(...menu.map((line) => line.length)) + 4;
     const offset = nearCursor || !compact ? 0 : rows.length - menu.length;
     const right = groups > 1 ? Math.floor(48 / groups) : 55;
@@ -369,7 +388,9 @@ export class ModeDisplay {
             margin: `0 calc(${end - width}ch - ${left}) 0 ${margin}`,
             backgroundColor: new v.ThemeColor("editorWidget.background"),
             color: new v.ThemeColor(
-              i || compact ? "editorWidget.foreground" : "textLink.foreground",
+              i || rows.length < short.length
+                ? "editorWidget.foreground"
+                : "textLink.foreground",
             ),
           },
         },

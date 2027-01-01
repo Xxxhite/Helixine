@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0
+
+- Expanded all 21 prefix hints with aligned keys, separate split directions and step-by-step surround prompts. Choose `helixine.hints.detail: compact` for shorter hints.
+- Preview saved text, macros and search patterns with `"` or Insert mode Ctrl+R. Clipboard registers show labels only.
+- Scroll long experimental overlays. Existing users can choose **Apply and Reload** to update the stylesheet.
+- Added arrow and page key aliases to View and Sticky view.
+
 ## 1.12.0
 
 - Added the new rounded bracket icon to the extension and both READMEs. Keybindings and settings are unchanged.

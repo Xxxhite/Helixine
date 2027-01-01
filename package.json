@@ -8,7 +8,7 @@
     "type": "git",
     "url": "https://github.com/Xxxhite/Helixine.git"
   },
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "Selection-first modal editing for VS Code",
   "engines": {
     "vscode": "^1.95.0"
@@ -163,6 +163,12 @@
           "type": "boolean",
           "default": true,
           "description": "Show available commands after a prefix key."
+        },
+        "helixine.hints.detail": {
+          "type": "string",
+          "enum": ["full", "compact"],
+          "default": "full",
+          "description": "Show detailed key menus and register previews, or compact hints without register contents."
         },
         "helixine.hints.position": {
           "type": "string",

@@ -34,7 +34,9 @@ Press `gw` to display two-letter labels next to words on screen. Type a label to
 
 ![The word jump label ac appears next to findRoute after pressing gw](docs/images/word-jump.png)
 
-If you forget the next key, pause after `g`, `m`, `Space` or `Ctrl+W` to see the available actions. Type `:help` to browse colon commands.
+Pause after `g`, `m`, `Space` or `Ctrl+W` to see each key next to its action. For example, after `Ctrl+W`, press `f` to open selected file paths below or `F` to open them on the right. Type `:help` to browse colon commands.
+
+Press `"` to select a register or `Ctrl+R` in Insert mode to insert its contents. Pause to preview saved text and macros. Clipboard registers show labels only.
 
 ## Editing tools
 
@@ -54,6 +56,7 @@ Search for `@ext:Xxxhite.helixine` in VS Code Settings.
 | `helixine.smartLineNumbers` | Use relative line numbers in Normal and Select modes and absolute numbers in Insert mode |
 | `helixine.hints.position` | Show hints near the bottom right, at the cursor or in the status bar, or turn them off |
 | `helixine.hints.delay` | Set the delay before hints appear, in milliseconds (default 300) |
+| `helixine.hints.detail` | Show detailed hints by default (`full`) or shorter menus without register previews (`compact`) |
 | `helixine.ime.weasel.enabled` | Enable Weasel switching with left Shift on Windows (off by default) |
 | `helixine.configPath` | Load supported Helix mappings, including Insert mode key sequences, and editor options from a local TOML file. Changes reload on save |
 

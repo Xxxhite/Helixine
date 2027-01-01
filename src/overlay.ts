@@ -45,8 +45,15 @@ ${begin}
     right: calc(min(anchor(--helixine-map left, anchor(right, 20px)), anchor(right, 20px) + 128px) + ${margin}px) !important;
     max-height: calc(anchor-size(height, 70vh) - ${2 * margin}px);
     max-width: calc(anchor-size(width, 70vw) - ${2 * margin}px);
-    overflow: hidden;
-    pointer-events: none;
+    ${
+      style
+        ? `overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+    pointer-events: auto;`
+        : `overflow: hidden;
+    pointer-events: none;`
+    }
     z-index: 10000;
     height: auto !important;
     padding: ${padding}px ${padding + 4}px !important;
@@ -63,7 +70,7 @@ ${begin}
   .statusbar-item[id$="helixine.overlay"] > a { display: none !important; }
   .statusbar-item[id$="helixine.overlay"]::after {
     content: attr(aria-label);
-    white-space: pre;
+    white-space: ${style ? "pre-wrap" : "pre"};
   }
   .statusbar-item[id$="helixine.overlay"]::first-line {
     color: var(--vscode-textLink-foreground);
@@ -336,14 +343,16 @@ export async function registerOverlay(
       );
     }
   }
-  async function promptRefresh() {
+  async function promptRefresh(upgrade = false) {
     if (!enabled || prompting || busy) return;
     prompting = true;
     try {
       const action = "Apply and Reload";
       hideHints();
       const choice = await v.window.showInformationMessage(
-        "Helixine: Overlay settings changed. Update shared VS Code CSS and its HTML link?",
+        upgrade
+          ? "Helixine: Update shared VS Code CSS and its HTML link to scroll long hint menus?"
+          : "Helixine: Overlay settings changed. Update shared VS Code CSS and its HTML link?",
         action,
       );
       if (choice !== action || !enabled || busy) return;
@@ -439,7 +448,18 @@ export async function registerOverlay(
         activate(true);
         if (!saved) await context.globalState.update(key, stylesheet);
         if (requested === false) await change(false);
-        else await syncSetting();
+        else {
+          await syncSetting();
+          const block = text.slice(text.indexOf(begin), text.indexOf(end));
+          if (
+            v.window.state.focused &&
+            block.includes("overflow: hidden;") &&
+            !context.globalState.get("scrollHintOffered")
+          ) {
+            await context.globalState.update("scrollHintOffered", true);
+            void promptRefresh(true);
+          }
+        }
       } else if (saved) {
         await context.globalState.update(key, undefined);
         await syncSetting();

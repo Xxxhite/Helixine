@@ -276,6 +276,12 @@ const manifest = {
           default: true,
           description: "Show available commands after a prefix key.",
         },
+        "helixine.hints.detail": {
+          type: "string",
+          enum: ["full", "compact"],
+          default: "full",
+          description: "Show detailed key menus and register previews, or compact hints without register contents.",
+        },
         "helixine.hints.position": {
           type: "string",
           enum: ["bottomRight", "cursor", "statusBar", "off"],

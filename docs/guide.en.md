@@ -73,7 +73,15 @@ Alt+U (unshifted) and Alt+Shift+U visit earlier and later edits. Try `:earlier 2
 
 In trusted workspaces, `:sh` runs a system shell command. Use `|` to filter selections, Alt+| to send input, ! or Alt+! to insert output, and $ to keep successful matches. Commands run with your user permissions. Undo cannot reverse external side effects. Multiple selections require confirmation. Each command has a 10-second timeout and a 1 MiB output limit per stream.
 
+## Key hints and registers
+
+Pause after `g`, Space, Ctrl+W, `m`, `z`, `Z`, `[` or `]` to see a menu. Try `mi`, `ma` or Ctrl+W followed by `n` for a submenu. The surround prompts (`ms`, `md`, `mr`) list delimiters. Replace prompts for the old delimiter first, then the new one. The keys `f`, `F`, `t`, `T` and `r` wait for one character.
+
+Use `"ay` to yank into register a. Press `"` and pause to preview it, then Esc to cancel. In Insert mode, press Ctrl+R followed by `a` to insert it. For multiple selections the preview shows the first entry and the remaining count. Line breaks appear as ↵ and tabs as ⇥. Search patterns, commands and macros can appear in previews. Use `compact` when sharing your screen. Previews never read the system clipboard.
+
 ## Experimental overlay
+
+Scroll long menus with the mouse wheel. If upgrading an existing overlay, choose **Apply and Reload** when prompted or run the enable command again to refresh the stylesheet.
 
 Set `helixine.overlay.preset` to `default` (adaptive font size), `minimal` (compact, no blur), `glass` (rounded, frosted background) or `classic` (larger text, square corners). All four follow the theme. Explicit appearance settings override the preset. Reset individual settings to restore preset values.
 
@@ -92,6 +100,7 @@ Before disabling or uninstalling, turn off the switch or run **Helixine: Remove 
 - **helixine.keySequence.enabled**, **alignment** and **priority** control the separate pending keys indicator on the right.
 - **helixine.hints.enabled** controls prefix hints. Existing **helixine.prefixHints** settings still apply until you set the new option.
 - **helixine.hints.delay** defaults to 300 ms. Pause after g, m, Space or Ctrl+W to see commands. Press Esc to cancel.
+- **helixine.hints.detail** defaults to `full`. Choose `compact` for shorter menus without register previews. In menus, `C-` means Ctrl.
 - **helixine.hints.position** accepts `bottomRight` (default), `cursor`, `statusBar` and `off`. Hints temporarily overlay code in the active editor, including split views. Short files use compact hints near the last visible line. Placement varies with wrapping, horizontal scrolling and window width. When wrapping is enabled, hints prefer short rows. If no suitable lines are visible, hints appear in the status bar. Hover for the full list.
 - **helixine.configPath** optionally loads common Normal, Select and Insert mappings, cursor shapes, line numbers and search options from a local TOML file. Saving reloads mappings automatically. If file watching is unavailable, run **Helixine: Reload Config**.
 

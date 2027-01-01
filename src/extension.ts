@@ -86,6 +86,8 @@ function showMode() {
     registerName,
     history.label,
     history.replaying,
+    registers,
+    lastPattern(),
   );
 }
 let lineNumbers: Numbers | undefined;
@@ -520,6 +522,10 @@ async function dispatch(
     )
       key = input;
     else if (input === " ") key = "ctrl+d";
+    else if (input === "up" || input === "down")
+      key = "z" + movementKeys[input];
+    else if (input === "pageup" || input === "pagedown")
+      key = movementKeys[input];
     else key = "z" + input;
   }
   if (key === "gw") {
