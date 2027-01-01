@@ -39,8 +39,10 @@ If you forget the next key, pause after `g`, `m`, `Space` or `Ctrl+W` to see the
 ## Editing tools
 
 - **Multiple selections** — Use `s` to select regex matches within a selection or `S` to split it. Add, replace or remove surrounding pairs with `ms`, `mr` and `md`.
-- **Macros and repeats** — Press `Q` to start or stop recording and `q` to replay. Press `.` to repeat the last insertion.
-- **Files and splits** — Switch files with `Space b`, split right with `Ctrl+W v` or split down with `Ctrl+W s`. Move through jump history with `Ctrl+O` and `Ctrl+I`.
+- **Macros and repeats** — Press `Q` to start or stop recording, `q` to replay and `.` to repeat the last insertion. Macros can switch files with `gn` and `gp`. Undo changes in each file separately.
+- **File picker** — Find workspace files with `Space f`, switch open files with `Space b` or browse Git changes with `Space g`. In the Helixine picker, toggle previews with `Ctrl+T`, check multiple files with Space and open them in a right split with `Ctrl+V`.
+- **Splits and jumps** — Split right with `Ctrl+W v` or down with `Ctrl+W s`. Move through jump history with `Ctrl+O` and `Ctrl+I`.
+- **Colon commands** — Complete paths and options as you type. Use `:vs README.md "src/my file.ts"` to open both files in a right split or `:echo "%{buffer_name}:%{cursor_line}"` to see the current file and line. [Commands and argument expansion](docs/guide.en.md#commands-and-history)
 - **Chinese input on Windows** — Optional Weasel integration switches to English in Normal and Select modes. When you enter Insert mode, Helixine tries to restore Chinese if it made the switch.
 
 ## Configuration
@@ -53,9 +55,24 @@ Search for `@ext:Xxxhite.helixine` in VS Code Settings.
 | `helixine.hints.position` | Show hints near the bottom right, at the cursor or in the status bar, or turn them off |
 | `helixine.hints.delay` | Set the delay before hints appear, in milliseconds (default 300) |
 | `helixine.ime.weasel.enabled` | Enable Weasel switching with left Shift on Windows (off by default) |
-| `helixine.configPath` | Load supported Helix keybindings and editor options from a local TOML file |
+| `helixine.configPath` | Load supported Helix mappings, including Insert mode key sequences, and editor options from a local TOML file. Changes reload on save |
 
-Standard hints work out of the box. The optional [experimental overlay](docs/guide.en.md#experimental-overlay) pins hints to the bottom-right corner even in short files. Turn on `helixine.overlay.enabled` and confirm to reload this window. This opt-in feature backs up and modifies the shared VS Code stylesheet and its HTML link, which may trigger an integrity warning. Turn it off and confirm removal before disabling or uninstalling Helixine.
+### Fixed hint overlay (experimental)
+
+Standard hints work out of the box. The optional overlay pins the menu to the bottom-right corner of the active editor, even in a one-line file. Keep the status bar visible and leave `helixine.hints.position` at `bottomRight` (the default).
+
+Turn on `helixine.overlay.enabled` in User Settings and select **Enable and Reload**. The overlay is off by default. Pause after pressing `g` to see the menu. Choose a style with `helixine.overlay.preset`.
+
+| Preset | Appearance |
+| --- | --- |
+| `default` | One pixel smaller than the editor font, with slightly rounded corners |
+| `minimal` | 13 px text, compact spacing and no blur |
+| `glass` | 15 px text, rounded corners and a translucent, frosted background |
+| `classic` | 16 px text, square corners and a narrow outer margin |
+
+All four presets follow your theme. Individual [color, opacity, blur, font size and spacing settings](docs/guide.en.md#experimental-overlay) override the preset. After making your changes, select **Apply and Reload** once to apply the latest settings.
+
+> Helixine backs up and modifies the shared VS Code stylesheet and its HTML link. This may trigger an integrity warning. Only the current window reloads automatically. Reload other windows separately. Before disabling or uninstalling Helixine, turn off the switch and select **Remove and Reload**. Cancelling restores the previous switch state.
 
 ## Differences from Helix
 
