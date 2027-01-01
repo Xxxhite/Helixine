@@ -9,5 +9,6 @@ Preview.cmd
 build-native.cjs
 tests/**
 .gitignore
+.github/**
 README.md
 TODO.md
